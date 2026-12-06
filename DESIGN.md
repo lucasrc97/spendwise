@@ -178,6 +178,7 @@ components:
     padding: 24px
   notice:
     textColor: '{colors.light.on-surface}'
+    borderColor: '{colors.light.primary}'
     rounded: '{rounded.md}'
     padding: 8px 16px
 ```

@@ -110,20 +110,32 @@ function LanguageSettings() {
   const { data, dispatch, api, saveNow } = useStore()
   const { t } = useI18n()
   const { language } = data.settings
-  const [restartFailed, setRestartFailed] = useState(false)
+  const [restart, setRestart] = useState<'idle' | 'busy' | 'saveFailed' | 'failed'>('idle')
   const needsRestart = Boolean(
     api.relaunch && api.launch && calendarNeedsRestart(language, api.launch),
   )
 
-  async function restart() {
-    setRestartFailed(false)
+  async function doRestart() {
+    setRestart('busy')
     try {
       await saveNow()
+    } catch {
+      return setRestart('saveFailed')
+    }
+    try {
       await api.relaunch?.()
     } catch {
-      setRestartFailed(true)
+      setRestart('failed')
     }
   }
+
+  const restartText = !needsRestart
+    ? ''
+    : restart === 'saveFailed'
+      ? t.settings.restartSaveError
+      : restart === 'failed'
+        ? t.settings.restartError
+        : t.settings.restartNotice
 
   return (
     <section className="card" aria-labelledby="language-title">
@@ -138,17 +150,23 @@ function LanguageSettings() {
         ]}
         onChange={(l) => dispatch({ type: 'settings/update', patch: { language: l } })}
       />
+      {/* Always in the page, so screen readers announce the notice when it appears. */}
+      <p role="status" className="visually-hidden">
+        {restartText}
+      </p>
       {needsRestart && (
         <div className="notice">
-          <p>{t.settings.restartNotice}</p>
-          <button type="button" className="btn btn-primary" onClick={restart}>
-            {t.settings.restartNow}
+          <p aria-hidden="true">{restartText}</p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={restart === 'busy'}
+            onClick={doRestart}
+          >
+            {restart === 'busy' ? t.settings.restarting : t.settings.restartNow}
           </button>
         </div>
       )}
-      <p role="status" className="small">
-        {restartFailed ? t.settings.restartError : ''}
-      </p>
     </section>
   )
 }

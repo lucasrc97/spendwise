@@ -324,6 +324,9 @@ p {
 
 .segmented {
   display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: 100%;
   padding: 2px;
   margin: 0;
   border: 1px solid var(--color-border);
@@ -332,6 +335,7 @@ p {
 
 .segmented label {
   padding: var(--space-xs) var(--space-md);
+  white-space: nowrap;
   font-size: var(--font-size-label-md);
   font-weight: 600;
   cursor: pointer;
