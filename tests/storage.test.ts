@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { createStore, writeJsonAtomic } from '../src/main/storage'
+import { createStore, readLanguagePrefSync, writeJsonAtomic } from '../src/main/storage'
 import { initialData } from '../src/renderer/src/state/reducer'
 
 const tempDir = () => mkdtemp(join(tmpdir(), 'spendwise-test-'))
@@ -61,5 +61,16 @@ describe('main-process storage', () => {
     await mkdir(target) // rename onto a directory fails
     await expect(writeJsonAtomic(target, initialData())).rejects.toThrow()
     expect(await readdir(dir)).toEqual(['out.json'])
+  })
+
+  it('reads the language setting before startup, falling back to the system one', async () => {
+    const dir = await tempDir()
+    const file = join(dir, 'spendwise-data.json')
+    expect(readLanguagePrefSync(file)).toBe('system')
+    const data = initialData()
+    await writeJsonAtomic(file, { ...data, settings: { ...data.settings, language: 'pt-BR' } })
+    expect(readLanguagePrefSync(file)).toBe('pt-BR')
+    await writeFile(file, '{ not json')
+    expect(readLanguagePrefSync(file)).toBe('system')
   })
 })
