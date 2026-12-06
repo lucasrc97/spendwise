@@ -11,7 +11,7 @@ import {
   totals,
   transactionsInPeriod,
 } from '../lib/calc'
-import { formatDate, formatRange, todayIso } from '../lib/dates'
+import { formatDate, formatRange, periodName, todayIso } from '../lib/dates'
 import { formatMoney, formatSigned } from '../lib/money'
 import { newId } from '../lib/id'
 import { CategoryPie, CategoryTable } from './CategoryPie'
@@ -153,7 +153,7 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
                         >
                           {periods.map((x) => (
                             <option key={x.id} value={x.id}>
-                              {x.name} ({formatRange(x.start, x.end)})
+                              {periodName(x)} ({formatRange(x.start, x.end)})
                             </option>
                           ))}
                         </select>
@@ -228,14 +228,14 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
                         totals={catTotals}
                         categories={data.categories}
                         currency={currency}
-                        label={t.wallet.byCategoryOf(flow, period.name)}
+                        label={t.wallet.byCategoryOf(flow, periodName(period))}
                       />
                       <div className="chart-side">
                         <CategoryTable
                           totals={catTotals}
                           categories={data.categories}
                           currency={currency}
-                          caption={t.wallet.byCategoryOf(flow, period.name)}
+                          caption={t.wallet.byCategoryOf(flow, periodName(period))}
                         />
                       </div>
                     </div>
@@ -312,7 +312,7 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
       {modal?.kind === 'deletePeriod' && (
         <ConfirmDialog
           title={t.wallet.deletePeriodTitle}
-          message={t.wallet.deletePeriodMessage(modal.period.name)}
+          message={t.wallet.deletePeriodMessage(periodName(modal.period))}
           confirmLabel={t.wallet.deletePeriod}
           onConfirm={() => {
             dispatch({ type: 'period/delete', id: modal.period.id })

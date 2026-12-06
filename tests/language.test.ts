@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { chromiumLang, isLanguagePref, resolveLanguage } from '../src/shared/language'
 import { parseAppData } from '../src/shared/validate'
 import { initialData } from '../src/renderer/src/state/reducer'
-import { monthLabel } from '../src/renderer/src/lib/dates'
+import { monthLabel, periodName } from '../src/renderer/src/lib/dates'
 import { calendarNeedsRestart, formatLocaleFor } from '../src/renderer/src/i18n'
 import { MESSAGES } from '../src/renderer/src/i18n/messages'
 
@@ -72,6 +72,13 @@ describe('language', () => {
   it('capitalizes month names in period labels', () => {
     expect(monthLabel('2026-12-15', 'pt-BR')).toBe('Dezembro de 2026')
     expect(monthLabel('2026-12-15', 'en-US')).toBe('December 2026')
+  })
+
+  it('shows an unnamed period by its month in the current language', () => {
+    const p = { name: '', start: '2026-12-01' }
+    expect(periodName(p, 'pt-BR')).toBe('Dezembro de 2026')
+    expect(periodName(p, 'en-US')).toBe('December 2026')
+    expect(periodName({ ...p, name: 'Viagem' }, 'en-US')).toBe('Viagem')
   })
 
   it('has the same keys, list sizes and function arities in every language', () => {

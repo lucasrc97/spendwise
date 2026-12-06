@@ -30,7 +30,7 @@ export const ptBR: Messages = {
     'Salário',
     'Outros',
   ],
-  colorNames: ['Azul', 'Laranja', 'Água', 'Amarelo', 'Magenta', 'Verde', 'Violeta', 'Vermelho'],
+  colorNames: ['Azul', 'Laranja', 'Ciano', 'Amarelo', 'Magenta', 'Verde', 'Violeta', 'Vermelho'],
 
   app: {
     loading: 'Carregando seus dados…',
@@ -51,7 +51,7 @@ export const ptBR: Messages = {
       'Seu arquivo de dados não pôde ser lido, então o SpendWise começou vazio. O arquivo antigo foi mantido como ',
     recoveredAfter: ' na pasta de dados do app.',
     dismiss: 'Fechar aviso',
-    welcomeTitle: 'Bem-vindo ao SpendWise',
+    welcomeTitle: 'Boas-vindas ao SpendWise',
     welcomeText:
       'Crie uma carteira, adicione um período com as datas de abertura e fechamento e registre entradas e saídas por categoria.',
     createFirstWallet: 'Criar sua primeira carteira',
@@ -130,7 +130,7 @@ export const ptBR: Messages = {
     expenseOut: 'Saída',
     incomeIn: 'Entrada',
     amountLabel: (symbol: string) => `Valor (${symbol})`,
-    amountHint: 'Use . ou , para os centavos',
+    amountHint: 'Use . ou , para as casas decimais',
     wholeAmount: (example: string) =>
       `Digite um valor inteiro maior que zero, por exemplo ${example}.`,
     amountError: (example: string) => `Digite um valor maior que zero, por exemplo ${example}.`,
@@ -178,6 +178,9 @@ export const ptBR: Messages = {
     restartNotice:
       'Reinicie o SpendWise para o calendário mostrar as datas no formato do novo idioma.',
     restartNow: 'Reiniciar agora',
+    restarting: 'Reiniciando…',
+    restartSaveError:
+      'Não foi possível salvar suas alterações, então o SpendWise não reiniciou. Tente de novo.',
     restartError: 'Não foi possível reiniciar. Feche e abra o SpendWise de novo.',
     appearance: 'Aparência',
     theme: 'Tema',
@@ -198,7 +201,7 @@ export const ptBR: Messages = {
     imported: 'Dados importados.',
     replaceTitle: 'Substituir todos os dados?',
     replaceMessage: (wallets: number, movements: number) =>
-      `O backup tem ${wallets} carteira(s) e ${movements} movimentação(ões). Tudo o que está no SpendWise agora será substituído.`,
+      `O backup tem ${wallets} ${wallets === 1 ? 'carteira' : 'carteiras'} e ${movements} ${movements === 1 ? 'movimentação' : 'movimentações'}. Tudo o que está no SpendWise agora será substituído.`,
     replaceConfirm: 'Substituir dados',
     currency: 'Moeda',
     example: (amount: string) => `Exemplo: ${amount}`,

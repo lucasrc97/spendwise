@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Category, FlowType, Period, Transaction } from '@shared/types'
 import { byCategory, compareByCategory, totals, transactionsInPeriod } from '../lib/calc'
-import { formatRange } from '../lib/dates'
+import { formatRange, periodName } from '../lib/dates'
 import { formatMoney, formatSigned } from '../lib/money'
 import { seriesColor } from '../lib/palette'
 import { useTheme } from '../lib/themeContext'
@@ -53,7 +53,7 @@ export function CompareView({ periods, txs, flow, categories, currency }: Props)
             {periods.map((p) => (
               <label key={p.id} className="check">
                 <input type="checkbox" checked={picked.has(p.id)} onChange={() => toggle(p.id)} />
-                {p.name}
+                {periodName(p)}
               </label>
             ))}
           </div>
@@ -73,7 +73,7 @@ export function CompareView({ periods, txs, flow, categories, currency }: Props)
                 const catTotals = byCategory(transactionsInPeriod(txs, p), flow)
                 return (
                   <div key={p.id} className="chart-box">
-                    <h3>{p.name}</h3>
+                    <h3>{periodName(p)}</h3>
                     <span className="small muted">{formatRange(p.start, p.end)}</span>
                     {catTotals.length === 0 ? (
                       <p className="empty-state center">{t.compare.none(flow)}</p>
@@ -82,7 +82,7 @@ export function CompareView({ periods, txs, flow, categories, currency }: Props)
                         totals={catTotals}
                         categories={categories}
                         currency={currency}
-                        label={t.wallet.byCategoryOf(flow, p.name)}
+                        label={t.wallet.byCategoryOf(flow, periodName(p))}
                         size={200}
                       />
                     )}
@@ -107,7 +107,7 @@ export function CompareView({ periods, txs, flow, categories, currency }: Props)
                       <th scope="col">{t.common.category}</th>
                       {selected.map((p) => (
                         <th key={p.id} scope="col" className="right">
-                          {p.name}
+                          {periodName(p)}
                         </th>
                       ))}
                       {showChange && (

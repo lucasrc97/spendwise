@@ -3,7 +3,7 @@ import { useFocusFirstInvalid } from '../lib/useFocusFirstInvalid'
 import type { Period } from '@shared/types'
 import { isIsoDate } from '@shared/validate'
 import { findOverlap } from '../lib/calc'
-import { formatRange, monthLabel } from '../lib/dates'
+import { formatRange, monthLabel, periodName } from '../lib/dates'
 import { Dialog } from './Dialog'
 import { Field } from './Field'
 import { useI18n } from '../i18n'
@@ -43,12 +43,13 @@ export function PeriodForm({ walletId, periods, initial, onSubmit, onClose }: Pr
     if (!next.start && !next.end) {
       const clash = findOverlap(periods, { walletId, start, end }, initial.id)
       if (clash) {
-        next.form = t.periodForm.overlap(clash.name, formatRange(clash.start, clash.end))
+        next.form = t.periodForm.overlap(periodName(clash), formatRange(clash.start, clash.end))
       }
     }
     setErrors(next)
     if (Object.keys(next).length) return
-    onSubmit({ name: name.trim() || monthLabel(start), start, end })
+    // An empty name is kept empty, so the month shows in whatever language is chosen later.
+    onSubmit({ name: name.trim(), start, end })
     onClose()
   }
 

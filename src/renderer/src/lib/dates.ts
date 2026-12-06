@@ -61,3 +61,8 @@ export function monthLabel(iso: IsoDate, locale = getLocale()): string {
   }).format(new Date(Date.UTC(y, m - 1, 1)))
   return label.charAt(0).toLocaleUpperCase(locale) + label.slice(1)
 }
+
+/** A period's name to show: its own, or its start month in the current language. */
+export function periodName(p: { name: string; start: IsoDate }, locale = getLocale()): string {
+  return p.name || monthLabel(p.start, locale)
+}

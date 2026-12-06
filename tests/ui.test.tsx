@@ -283,7 +283,7 @@ describe('SpendWise UI', () => {
     api.launch = { language: 'system', locale: 'pt-BR', systemLanguage: 'pt-BR' }
     renderApp(api)
     expect(
-      await screen.findByRole('heading', { name: 'Bem-vindo ao SpendWise' }),
+      await screen.findByRole('heading', { name: 'Boas-vindas ao SpendWise' }),
     ).toBeInTheDocument()
   })
 })

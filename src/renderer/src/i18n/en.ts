@@ -168,6 +168,8 @@ export const en = {
     restartNotice:
       'Restart SpendWise so the calendar shows dates in the format of the new language.',
     restartNow: 'Restart now',
+    restarting: 'Restarting…',
+    restartSaveError: 'Your changes could not be saved, so SpendWise did not restart. Try again.',
     restartError: 'Could not restart. Close and open SpendWise again.',
     appearance: 'Appearance',
     theme: 'Theme',
@@ -187,7 +189,7 @@ export const en = {
     imported: 'Data imported.',
     replaceTitle: 'Replace all data?',
     replaceMessage: (wallets: number, movements: number) =>
-      `The backup has ${wallets} wallet(s) and ${movements} movement(s). Everything currently in SpendWise will be replaced.`,
+      `The backup has ${wallets} ${wallets === 1 ? 'wallet' : 'wallets'} and ${movements} ${movements === 1 ? 'movement' : 'movements'}. Everything currently in SpendWise will be replaced.`,
     replaceConfirm: 'Replace data',
     currency: 'Currency',
     example: (amount: string) => `Example: ${amount}`,
