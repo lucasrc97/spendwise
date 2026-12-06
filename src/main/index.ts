@@ -1,12 +1,36 @@
 import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron'
 import { join } from 'node:path'
 import { parseAppData } from '@shared/validate'
-import { createStore, readJsonFile, writeJsonAtomic } from './storage'
+import { chromiumLang, isLanguagePref, resolveLanguage } from '@shared/language'
+import type { LanguagePref, LaunchInfo } from '@shared/types'
+import { mainMessages } from './messages'
+import {
+  createStore,
+  dataFilePath,
+  readJsonFile,
+  readLanguagePrefSync,
+  writeJsonAtomic,
+} from './storage'
 
 let store: ReturnType<typeof createStore>
 let mainWindow: BrowserWindow | null = null
 
 const FLUSH_TIMEOUT_MS = 3000
+
+// Chromium's language must be set before the app is ready; it gives the native date
+// picker its format, so a new language setting takes effect for the picker on restart.
+const launchLanguage: LanguagePref = readLanguagePrefSync(dataFilePath(app.getPath('userData')))
+const launchLang = chromiumLang(launchLanguage)
+if (launchLang) app.commandLine.appendSwitch('lang', launchLang)
+
+/** Set by "Restart now"; cleared if the user keeps the window open instead. */
+let relaunchRequested = false
+
+/** The language setting as last saved, for the dialogs shown here. */
+let currentLanguage: LanguagePref = launchLanguage
+
+const systemLanguage = () => app.getPreferredSystemLanguages()[0] || app.getLocale()
+const text = () => mainMessages(resolveLanguage(currentLanguage, systemLanguage()))
 
 /**
  * Before the window closes, asks the page to save pending changes. If saving fails
@@ -25,16 +49,20 @@ function guardClose(win: BrowserWindow): void {
       ipcMain.removeListener('app:flush-done', onDone)
       waiting = false
       if (!ok) {
+        const t = text()
         const choice = dialog.showMessageBoxSync(win, {
           type: 'warning',
-          buttons: ['Keep SpendWise open', 'Close without saving'],
+          buttons: [t.keepOpen, t.closeWithoutSaving],
           defaultId: 0,
           cancelId: 0,
-          title: 'Unsaved changes',
-          message: 'Your latest changes could not be saved.',
-          detail: 'If you close now, they will be lost.',
+          title: t.unsavedTitle,
+          message: t.unsavedMessage,
+          detail: t.unsavedDetail,
         })
-        if (choice !== 1) return
+        if (choice !== 1) {
+          relaunchRequested = false
+          return
+        }
       }
       allowClose = true
       win.close()
@@ -91,9 +119,21 @@ function isFromMainWindow(event: Electron.IpcMainInvokeEvent): boolean {
 }
 
 function registerIpc(): void {
-  // The OS regional format (number and date style), which can differ from the UI language.
-  ipcMain.on('app:locale', (event) => {
-    event.returnValue = app.getSystemLocale() || app.getLocale()
+  ipcMain.on('app:launch', (event) => {
+    const info: LaunchInfo = {
+      language: launchLanguage,
+      locale: app.getLocale(),
+      systemLanguage: systemLanguage(),
+    }
+    event.returnValue = info
+  })
+
+  ipcMain.handle('app:relaunch', (event) => {
+    if (!isFromMainWindow(event)) throw new Error('Unauthorized sender')
+    // Quitting closes the window, which saves pending changes first (guardClose). The
+    // restart is scheduled only once the app really quits (will-quit).
+    relaunchRequested = true
+    app.quit()
   })
 
   ipcMain.handle('data:load', (event) => {
@@ -101,9 +141,11 @@ function registerIpc(): void {
     return store.load()
   })
 
-  ipcMain.handle('data:save', (event, data: unknown) => {
+  ipcMain.handle('data:save', async (event, data: unknown) => {
     if (!isFromMainWindow(event)) throw new Error('Unauthorized sender')
-    return store.save(data)
+    await store.save(data)
+    const language = (data as { settings?: { language?: unknown } }).settings?.language
+    if (isLanguagePref(language)) currentLanguage = language
   })
 
   ipcMain.handle('data:export', async (event, input: unknown) => {
@@ -112,7 +154,7 @@ function registerIpc(): void {
     if (!data) throw new Error('Refused to export invalid data')
     const stamp = new Date().toISOString().slice(0, 10)
     const result = await dialog.showSaveDialog(mainWindow, {
-      title: 'Export SpendWise data',
+      title: text().exportTitle,
       defaultPath: `spendwise-backup-${stamp}.json`,
       filters: [{ name: 'JSON', extensions: ['json'] }],
     })
@@ -124,7 +166,7 @@ function registerIpc(): void {
   ipcMain.handle('data:import', async (event) => {
     if (!isFromMainWindow(event) || !mainWindow) throw new Error('Unauthorized sender')
     const result = await dialog.showOpenDialog(mainWindow, {
-      title: 'Import SpendWise data',
+      title: text().importTitle,
       properties: ['openFile'],
       filters: [{ name: 'JSON', extensions: ['json'] }],
     })
@@ -160,6 +202,13 @@ if (!app.requestSingleInstanceLock()) {
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
     })
+  })
+
+  app.on('will-quit', () => {
+    if (!relaunchRequested) return
+    // The portable build runs from a temporary copy; restart the original file instead.
+    const portable = process.env['PORTABLE_EXECUTABLE_FILE']
+    app.relaunch(portable ? { execPath: portable } : undefined)
   })
 
   app.on('window-all-closed', () => {

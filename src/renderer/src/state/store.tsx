@@ -11,6 +11,8 @@ import {
 } from 'react'
 import type { AppData, SpendwiseApi } from '@shared/types'
 import { parseAppData } from '@shared/validate'
+import { resolveLanguage } from '@shared/language'
+import { systemLanguageOf } from '../i18n'
 import { initialData, reducer, type Action } from './reducer'
 
 export type LoadStatus = 'loading' | 'ready' | 'error'
@@ -68,7 +70,9 @@ export function StoreProvider({
   api?: SpendwiseApi
 }) {
   const api = apiProp ?? window.spendwise ?? browserApi
-  const [data, rawDispatch] = useReducer(reducer, undefined, initialData)
+  const [data, rawDispatch] = useReducer(reducer, undefined, () =>
+    initialData(resolveLanguage('system', systemLanguageOf(api.launch))),
+  )
   const [loadStatus, setLoadStatus] = useState<LoadStatus>('loading')
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle')
   const [recoveredFile, setRecoveredFile] = useState<string>()

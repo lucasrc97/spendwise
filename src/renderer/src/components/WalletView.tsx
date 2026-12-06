@@ -11,7 +11,7 @@ import {
   totals,
   transactionsInPeriod,
 } from '../lib/calc'
-import { formatDate, formatRange, todayIso } from '../lib/dates'
+import { formatDate, formatRange, periodName, todayIso } from '../lib/dates'
 import { formatMoney, formatSigned } from '../lib/money'
 import { newId } from '../lib/id'
 import { CategoryPie, CategoryTable } from './CategoryPie'
@@ -23,6 +23,7 @@ import { Segmented } from './Segmented'
 import { TransactionForm } from './TransactionForm'
 import { TransactionTable } from './TransactionTable'
 import { WalletForm } from './WalletForm'
+import { useI18n } from '../i18n'
 
 type Modal =
   | { kind: 'renameWallet' }
@@ -38,6 +39,7 @@ const clamp = (d: string, lo: string, hi: string) => (d < lo ? lo : d > hi ? hi 
 
 export function WalletView({ wallet }: { wallet: Wallet }) {
   const { data, dispatch } = useStore()
+  const { t } = useI18n()
   const { currency } = data.settings
   const today = todayIso()
   const [view, setView] = useState<'period' | 'compare'>('period')
@@ -60,7 +62,6 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
   const closing = period ? balanceUntil(walletTxs, wallet.id, period.end) : 0
   const catTotals = byCategory(periodTxs, flow)
   const orphanCount = walletTxs.filter((t) => !periods.some((p) => isInPeriod(t, p))).length
-  const flowLabel = flow === 'out' ? 'Expenses' : 'Income'
   const close = () => setModal(null)
 
   function saveTx(tx: Transaction, newCategory?: Category) {
@@ -68,9 +69,9 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
     const editing = data.transactions.some((t) => t.id === tx.id)
     dispatch({ type: editing ? 'tx/update' : 'tx/add', tx })
     if (period && !isInPeriod(tx, period)) {
-      setNotice(`Saved "${tx.name}" on ${formatDate(tx.date)}, outside the selected period.`)
+      setNotice(t.wallet.savedOutside(tx.name, formatDate(tx.date)))
     } else {
-      setNotice(`${editing ? 'Updated' : 'Added'} "${tx.name}".`)
+      setNotice(editing ? t.wallet.updated(tx.name) : t.wallet.added(tx.name))
     }
   }
 
@@ -80,53 +81,50 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
         <h1 tabIndex={-1}>{wallet.name}</h1>
         <div className="row">
           <button type="button" className="btn" onClick={() => setModal({ kind: 'renameWallet' })}>
-            Rename
+            {t.wallet.rename}
           </button>
           <button
             type="button"
             className="btn btn-danger"
             onClick={() => setModal({ kind: 'deleteWallet' })}
           >
-            Delete wallet
+            {t.wallet.deleteWallet}
           </button>
         </div>
       </header>
 
       {periods.length === 0 ? (
         <section className="card empty-state center" aria-labelledby="no-periods">
-          <h2 id="no-periods">No periods yet</h2>
-          <p>
-            A period has an opening and a closing date, for example one month. Movements dated
-            inside it are added up until it closes.
-          </p>
+          <h2 id="no-periods">{t.wallet.noPeriodsTitle}</h2>
+          <p>{t.wallet.noPeriodsText}</p>
           <button
             type="button"
             className="btn btn-primary"
             onClick={() => setModal({ kind: 'newPeriod' })}
           >
-            Add period
+            {t.wallet.addPeriod}
           </button>
         </section>
       ) : (
         <>
           <div className="row">
             <Segmented
-              legend="View"
+              legend={t.wallet.view}
               hideLegend
               value={view}
               options={[
-                { value: 'period', label: 'Period' },
-                { value: 'compare', label: 'Compare periods' },
+                { value: 'period', label: t.wallet.viewPeriod },
+                { value: 'compare', label: t.wallet.viewCompare },
               ]}
               onChange={setView}
             />
             <Segmented
-              legend="Chart shows"
+              legend={t.wallet.chartShows}
               hideLegend
               value={flow}
               options={[
-                { value: 'out', label: 'Expenses' },
-                { value: 'in', label: 'Income' },
+                { value: 'out', label: t.common.expenses },
+                { value: 'in', label: t.common.income },
               ]}
               onChange={setFlow}
             />
@@ -143,9 +141,9 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
           ) : (
             period && (
               <>
-                <section className="card" aria-label="Period">
+                <section className="card" aria-label={t.wallet.period}>
                   <div className="card-header">
-                    <Field label="Period">
+                    <Field label={t.wallet.period}>
                       {(p) => (
                         <select
                           {...p}
@@ -155,7 +153,7 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
                         >
                           {periods.map((x) => (
                             <option key={x.id} value={x.id}>
-                              {x.name} ({formatRange(x.start, x.end)})
+                              {periodName(x)} ({formatRange(x.start, x.end)})
                             </option>
                           ))}
                         </select>
@@ -167,79 +165,77 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
                         className="btn"
                         onClick={() => setModal({ kind: 'editPeriod', period })}
                       >
-                        Edit period
+                        {t.wallet.editPeriod}
                       </button>
                       <button
                         type="button"
                         className="btn btn-danger"
                         onClick={() => setModal({ kind: 'deletePeriod', period })}
                       >
-                        Delete period
+                        {t.wallet.deletePeriod}
                       </button>
                       <button
                         type="button"
                         className="btn"
                         onClick={() => setModal({ kind: 'newPeriod' })}
                       >
-                        New period
+                        {t.wallet.newPeriod}
                       </button>
                     </div>
                   </div>
                   <p className="muted small">
-                    Opens {formatDate(period.start)} · closes {formatDate(period.end)}
-                    {today >= period.start && today <= period.end ? ' · current period' : ''}
+                    {t.wallet.opensCloses(formatDate(period.start), formatDate(period.end))}
+                    {today >= period.start && today <= period.end ? t.wallet.currentPeriod : ''}
                   </p>
                   {orphanCount > 0 && (
                     <p className="small" role="note">
-                      {orphanCount === 1
-                        ? '1 movement in this wallet is dated outside every period.'
-                        : `${orphanCount} movements in this wallet are dated outside every period.`}
+                      {t.wallet.orphans(orphanCount)}
                     </p>
                   )}
                 </section>
 
-                <section className="tiles" aria-label="Period totals">
+                <section className="tiles" aria-label={t.wallet.periodTotals}>
                   <div className="tile">
-                    <span className="tile-label">Income</span>
+                    <span className="tile-label">{t.common.income}</span>
                     <span className="tile-value income">{formatSigned(sums.income, currency)}</span>
                   </div>
                   <div className="tile">
-                    <span className="tile-label">Expenses</span>
+                    <span className="tile-label">{t.common.expenses}</span>
                     <span className="tile-value expense">
                       {formatSigned(-sums.expense, currency)}
                     </span>
                   </div>
                   <div className="tile">
-                    <span className="tile-label">Period result</span>
+                    <span className="tile-label">{t.wallet.periodResult}</span>
                     <span className={`tile-value ${sums.net < 0 ? 'expense' : 'income'}`}>
                       {formatSigned(sums.net, currency)}
                     </span>
                   </div>
                   <div className="tile">
-                    <span className="tile-label">Balance on {formatDate(period.end)}</span>
+                    <span className="tile-label">{t.wallet.balanceOn(formatDate(period.end))}</span>
                     <span className="tile-value">{formatMoney(closing, currency)}</span>
-                    <span className="small muted">All movements up to the closing date</span>
+                    <span className="small muted">{t.wallet.balanceHint}</span>
                   </div>
                 </section>
 
                 <section className="card" aria-labelledby="chart-title">
-                  <h2 id="chart-title">{flowLabel} by category</h2>
+                  <h2 id="chart-title">{t.wallet.byCategory(flow)}</h2>
                   {catTotals.length === 0 ? (
-                    <p className="empty-state">No {flowLabel.toLowerCase()} in this period yet.</p>
+                    <p className="empty-state">{t.wallet.noneInPeriod(flow)}</p>
                   ) : (
                     <div className="chart-row">
                       <CategoryPie
                         totals={catTotals}
                         categories={data.categories}
                         currency={currency}
-                        label={`${flowLabel} by category, ${period.name}`}
+                        label={t.wallet.byCategoryOf(flow, periodName(period))}
                       />
                       <div className="chart-side">
                         <CategoryTable
                           totals={catTotals}
                           categories={data.categories}
                           currency={currency}
-                          caption={`${flowLabel} by category, ${period.name}`}
+                          caption={t.wallet.byCategoryOf(flow, periodName(period))}
                         />
                       </div>
                     </div>
@@ -248,13 +244,13 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
 
                 <section className="card" aria-labelledby="movements-title">
                   <div className="card-header">
-                    <h2 id="movements-title">Movements</h2>
+                    <h2 id="movements-title">{t.wallet.movements}</h2>
                     <button
                       type="button"
                       className="btn btn-primary"
                       onClick={() => setModal({ kind: 'newTx' })}
                     >
-                      Add movement
+                      {t.wallet.addMovement}
                     </button>
                   </div>
                   <p role="status" className="small muted">
@@ -276,18 +272,18 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
 
       {modal?.kind === 'renameWallet' && (
         <WalletForm
-          title="Rename wallet"
+          title={t.wallet.renameTitle}
           initialName={wallet.name}
-          submitLabel="Save"
+          submitLabel={t.common.save}
           onSubmit={(name) => dispatch({ type: 'wallet/rename', id: wallet.id, name })}
           onClose={close}
         />
       )}
       {modal?.kind === 'deleteWallet' && (
         <ConfirmDialog
-          title="Delete wallet?"
-          message={`"${wallet.name}" and all its periods and movements will be deleted. This cannot be undone.`}
-          confirmLabel="Delete wallet"
+          title={t.wallet.deleteWalletTitle}
+          message={t.wallet.deleteWalletMessage(wallet.name)}
+          confirmLabel={t.wallet.deleteWallet}
           onConfirm={() => dispatch({ type: 'wallet/delete', id: wallet.id })}
           onClose={close}
         />
@@ -315,9 +311,9 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
       )}
       {modal?.kind === 'deletePeriod' && (
         <ConfirmDialog
-          title="Delete period?"
-          message={`"${modal.period.name}" will be deleted. Its movements stay in the wallet and will appear again in any period that covers their dates.`}
-          confirmLabel="Delete period"
+          title={t.wallet.deletePeriodTitle}
+          message={t.wallet.deletePeriodMessage(periodName(modal.period))}
+          confirmLabel={t.wallet.deletePeriod}
           onConfirm={() => {
             dispatch({ type: 'period/delete', id: modal.period.id })
             setChosenId(undefined)
@@ -338,12 +334,12 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
       )}
       {modal?.kind === 'deleteTx' && (
         <ConfirmDialog
-          title="Delete movement?"
-          message={`"${modal.tx.name}" (${formatMoney(modal.tx.amount, currency)}) will be deleted.`}
-          confirmLabel="Delete movement"
+          title={t.wallet.deleteTxTitle}
+          message={t.wallet.deleteTxMessage(modal.tx.name, formatMoney(modal.tx.amount, currency))}
+          confirmLabel={t.wallet.deleteTx}
           onConfirm={() => {
             dispatch({ type: 'tx/delete', id: modal.tx.id })
-            setNotice(`Deleted "${modal.tx.name}".`)
+            setNotice(t.wallet.deleted(modal.tx.name))
           }}
           onClose={close}
         />

@@ -6,6 +6,7 @@ import { formatMoney } from '../lib/money'
 import { getLocale } from '../lib/locale'
 import { seriesColor } from '../lib/palette'
 import { useTheme } from '../lib/themeContext'
+import { useI18n } from '../i18n'
 
 export interface Slice {
   categoryId: string
@@ -19,13 +20,14 @@ export function toSlices(
   totals: CategoryTotal[],
   categories: Category[],
   theme: 'light' | 'dark',
+  unknownName: string,
 ): Slice[] {
   const byId = new Map(categories.map((c) => [c.id, c]))
   return totals.map((t) => {
     const cat = byId.get(t.categoryId)
     return {
       categoryId: t.categoryId,
-      name: cat?.name ?? 'Unknown category',
+      name: cat?.name ?? unknownName,
       total: t.total,
       share: t.share,
       fill: seriesColor(cat?.color ?? 0, theme),
@@ -63,7 +65,8 @@ interface PieProps {
 /** The pie itself. Identity is never color alone: callers render a legend table beside it. */
 export function CategoryPie({ totals, categories, currency, label, size = 240 }: PieProps) {
   const theme = useTheme()
-  const slices = toSlices(totals, categories, theme)
+  const { t } = useI18n()
+  const slices = toSlices(totals, categories, theme, t.common.unknownCategory)
   const summary = slices.map((s) => `${s.name} ${formatShare(s.share)}`).join(', ')
 
   return (
@@ -94,7 +97,8 @@ interface TableProps {
 /** Legend and table in one: swatch, name, amount and share for each category. */
 export function CategoryTable({ totals, categories, currency, caption }: TableProps) {
   const theme = useTheme()
-  const slices = toSlices(totals, categories, theme)
+  const { t } = useI18n()
+  const slices = toSlices(totals, categories, theme, t.common.unknownCategory)
   const sum = slices.reduce((a, s) => a + s.total, 0)
   return (
     <div className="table-wrap">
@@ -102,12 +106,12 @@ export function CategoryTable({ totals, categories, currency, caption }: TablePr
         <caption className="visually-hidden">{caption}</caption>
         <thead>
           <tr>
-            <th scope="col">Category</th>
+            <th scope="col">{t.common.category}</th>
             <th scope="col" className="right">
-              Amount
+              {t.common.amount}
             </th>
             <th scope="col" className="right">
-              Share
+              {t.chart.share}
             </th>
           </tr>
         </thead>
@@ -127,7 +131,7 @@ export function CategoryTable({ totals, categories, currency, caption }: TablePr
         </tbody>
         <tfoot>
           <tr>
-            <td>Total</td>
+            <td>{t.common.total}</td>
             <td className="right num">{formatMoney(sum, currency)}</td>
             <td className="right num">{slices.length ? formatShare(1) : '—'}</td>
           </tr>

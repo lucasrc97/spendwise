@@ -1,21 +1,25 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { useFocusFirstInvalid } from '../lib/useFocusFirstInvalid'
-import type { Category, ThemePref } from '@shared/types'
+import type { Category, LanguagePref, ThemePref } from '@shared/types'
+import { LANGUAGES } from '@shared/language'
 import { isCurrencyCode, PALETTE_SIZE } from '@shared/validate'
 import { useStore } from '../state/store'
 import { isCategoryUsed } from '../state/reducer'
 import { COMMON_CURRENCIES, currencySymbol, formatMoney } from '../lib/money'
-import { COLOR_NAMES, seriesColor } from '../lib/palette'
+import { seriesColor } from '../lib/palette'
 import { useTheme } from '../lib/themeContext'
 import { newId } from '../lib/id'
 import { ConfirmDialog } from './Dialog'
 import { Field } from './Field'
 import { Segmented } from './Segmented'
+import { calendarNeedsRestart, useI18n } from '../i18n'
+import { LANGUAGE_NAMES } from '../i18n/messages'
 
 const OTHER = '__other__'
 
 export function SettingsView() {
   const { data, dispatch, api } = useStore()
+  const { t } = useI18n()
   const { currency, theme } = data.settings
   const [backupMsg, setBackupMsg] = useState('')
   const [confirmImport, setConfirmImport] = useState<typeof data | null>(null)
@@ -23,9 +27,9 @@ export function SettingsView() {
   async function doExport() {
     try {
       const ok = await api.exportData(data)
-      setBackupMsg(ok ? 'Data exported.' : 'Export cancelled.')
+      setBackupMsg(ok ? t.settings.exported : t.settings.exportCancelled)
     } catch {
-      setBackupMsg('Could not export the data.')
+      setBackupMsg(t.settings.exportError)
     }
   }
 
@@ -33,31 +37,33 @@ export function SettingsView() {
     try {
       const imported = await api.importData()
       if (imported === null) {
-        setBackupMsg('Nothing imported: the file was not chosen or is not a SpendWise backup.')
+        setBackupMsg(t.settings.nothingImported)
         return
       }
       setConfirmImport(imported as typeof data)
     } catch {
-      setBackupMsg('Could not read the file.')
+      setBackupMsg(t.settings.readError)
     }
   }
 
   return (
     <div className="content-inner">
-      <h1 tabIndex={-1}>Settings</h1>
+      <h1 tabIndex={-1}>{t.settings.title}</h1>
+
+      <LanguageSettings />
 
       {/* Keyed by currency: an import or a new code resets the form to the saved value. */}
       <CurrencySettings key={currency} />
 
       <section className="card" aria-labelledby="theme-title">
-        <h2 id="theme-title">Appearance</h2>
+        <h2 id="theme-title">{t.settings.appearance}</h2>
         <Segmented<ThemePref>
-          legend="Theme"
+          legend={t.settings.theme}
           value={theme}
           options={[
-            { value: 'system', label: 'System' },
-            { value: 'light', label: 'Light' },
-            { value: 'dark', label: 'Dark' },
+            { value: 'system', label: t.settings.themeSystem },
+            { value: 'light', label: t.settings.themeLight },
+            { value: 'dark', label: t.settings.themeDark },
           ]}
           onChange={(t) => dispatch({ type: 'settings/update', patch: { theme: t } })}
         />
@@ -66,17 +72,14 @@ export function SettingsView() {
       <CategoryManager />
 
       <section className="card" aria-labelledby="backup-title">
-        <h2 id="backup-title">Backup</h2>
-        <p className="small muted">
-          Export saves all wallets, periods, movements and settings to a JSON file. Import replaces
-          everything with the file&apos;s contents.
-        </p>
+        <h2 id="backup-title">{t.settings.backup}</h2>
+        <p className="small muted">{t.settings.backupText}</p>
         <div className="row">
           <button type="button" className="btn" onClick={doExport}>
-            Export data
+            {t.settings.exportData}
           </button>
           <button type="button" className="btn" onClick={doImport}>
-            Import data
+            {t.settings.importData}
           </button>
         </div>
         <p role="status" className="small">
@@ -86,12 +89,15 @@ export function SettingsView() {
 
       {confirmImport && (
         <ConfirmDialog
-          title="Replace all data?"
-          message={`The backup has ${confirmImport.wallets.length} wallet(s) and ${confirmImport.transactions.length} movement(s). Everything currently in SpendWise will be replaced.`}
-          confirmLabel="Replace data"
+          title={t.settings.replaceTitle}
+          message={t.settings.replaceMessage(
+            confirmImport.wallets.length,
+            confirmImport.transactions.length,
+          )}
+          confirmLabel={t.settings.replaceConfirm}
           onConfirm={() => {
             dispatch({ type: 'replace', data: confirmImport })
-            setBackupMsg('Data imported.')
+            setBackupMsg(t.settings.imported)
           }}
           onClose={() => setConfirmImport(null)}
         />
@@ -100,8 +106,74 @@ export function SettingsView() {
   )
 }
 
+function LanguageSettings() {
+  const { data, dispatch, api, saveNow } = useStore()
+  const { t } = useI18n()
+  const { language } = data.settings
+  const [restart, setRestart] = useState<'idle' | 'busy' | 'saveFailed' | 'failed'>('idle')
+  const needsRestart = Boolean(
+    api.relaunch && api.launch && calendarNeedsRestart(language, api.launch),
+  )
+
+  async function doRestart() {
+    setRestart('busy')
+    try {
+      await saveNow()
+    } catch {
+      return setRestart('saveFailed')
+    }
+    try {
+      await api.relaunch?.()
+    } catch {
+      setRestart('failed')
+    }
+  }
+
+  const restartText = !needsRestart
+    ? ''
+    : restart === 'saveFailed'
+      ? t.settings.restartSaveError
+      : restart === 'failed'
+        ? t.settings.restartError
+        : t.settings.restartNotice
+
+  return (
+    <section className="card" aria-labelledby="language-title">
+      <h2 id="language-title">{t.settings.language}</h2>
+      <Segmented<LanguagePref>
+        legend={t.settings.language}
+        hideLegend
+        value={language}
+        options={[
+          { value: 'system', label: t.settings.languageSystem },
+          ...LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_NAMES[l], lang: l })),
+        ]}
+        onChange={(l) => dispatch({ type: 'settings/update', patch: { language: l } })}
+      />
+      {/* Always in the page, so screen readers announce the notice when it appears. */}
+      <p role="status" className="visually-hidden">
+        {restartText}
+      </p>
+      {needsRestart && (
+        <div className="notice">
+          <p aria-hidden="true">{restartText}</p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={restart === 'busy'}
+            onClick={doRestart}
+          >
+            {restart === 'busy' ? t.settings.restarting : t.settings.restartNow}
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}
+
 function CurrencySettings() {
   const { data, dispatch } = useStore()
+  const { t } = useI18n()
   const { currency } = data.settings
   const isCommon = (COMMON_CURRENCIES as readonly string[]).includes(currency)
   const [customMode, setCustomMode] = useState(!isCommon)
@@ -114,7 +186,7 @@ function CurrencySettings() {
     e.preventDefault()
     const code = customCode.trim().toUpperCase()
     if (!isCurrencyCode(code)) {
-      setCodeError('Enter a three-letter ISO 4217 code, for example BRL, USD or EUR.')
+      setCodeError(t.settings.isoError)
       return
     }
     setCodeError(undefined)
@@ -123,9 +195,9 @@ function CurrencySettings() {
 
   return (
     <section className="card" aria-labelledby="currency-title">
-      <h2 id="currency-title">Currency</h2>
+      <h2 id="currency-title">{t.settings.currency}</h2>
       <div className="form-grid">
-        <Field label="Currency" hint={`Example: ${formatMoney(123456, currency)}`}>
+        <Field label={t.settings.currency} hint={t.settings.example(formatMoney(123456, currency))}>
           {(p) => (
             <select
               {...p}
@@ -146,13 +218,13 @@ function CurrencySettings() {
                   {c} ({currencySymbol(c)})
                 </option>
               ))}
-              <option value={OTHER}>Other code…</option>
+              <option value={OTHER}>{t.settings.otherCode}</option>
             </select>
           )}
         </Field>
         {customMode && (
           <form ref={codeFormRef} onSubmit={applyCustom} className="row row-end" noValidate>
-            <Field label="ISO currency code" error={codeError}>
+            <Field label={t.settings.isoCode} error={codeError}>
               {(p) => (
                 <input
                   {...p}
@@ -164,14 +236,12 @@ function CurrencySettings() {
               )}
             </Field>
             <button type="submit" className="btn">
-              Apply
+              {t.settings.apply}
             </button>
           </form>
         )}
       </div>
-      <p className="small muted">
-        Changing the currency changes only how amounts are shown; it does not convert them.
-      </p>
+      <p className="small muted">{t.settings.currencyNote}</p>
     </section>
   )
 }
@@ -179,6 +249,7 @@ function CurrencySettings() {
 function CategoryManager() {
   const { data, dispatch } = useStore()
   const theme = useTheme()
+  const { t } = useI18n()
   const [newName, setNewName] = useState('')
   const [error, setError] = useState<string>()
   const addFormRef = useRef<HTMLFormElement>(null)
@@ -192,22 +263,22 @@ function CategoryManager() {
   function add(e: FormEvent) {
     e.preventDefault()
     const name = newName.trim()
-    if (!name) return setError('Enter a name.')
-    if (nameTaken(name)) return setError('A category with this name already exists.')
+    if (!name) return setError(t.common.enterName)
+    if (nameTaken(name)) return setError(t.settings.categoryExists)
     setError(undefined)
     dispatch({
       type: 'category/add',
       category: { id: newId(), name, color: data.categories.length % PALETTE_SIZE },
     })
     setNewName('')
-    setMsg(`Added "${name}".`)
+    setMsg(t.settings.categoryAdded(name))
   }
 
   return (
     <section className="card" aria-labelledby="categories-title">
-      <h2 id="categories-title">Categories</h2>
+      <h2 id="categories-title">{t.settings.categories}</h2>
       <form ref={addFormRef} className="row row-end" onSubmit={add} noValidate>
-        <Field label="New category" error={error}>
+        <Field label={t.settings.newCategory} error={error}>
           {(p) => (
             <input
               {...p}
@@ -219,20 +290,20 @@ function CategoryManager() {
           )}
         </Field>
         <button type="submit" className="btn">
-          Add category
+          {t.settings.addCategory}
         </button>
       </form>
       {data.categories.length === 0 ? (
-        <p className="empty-state">No categories yet. Add one above.</p>
+        <p className="empty-state">{t.settings.noCategories}</p>
       ) : (
         <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Color</th>
+                <th scope="col">{t.common.name}</th>
+                <th scope="col">{t.settings.color}</th>
                 <th scope="col">
-                  <span className="visually-hidden">Actions</span>
+                  <span className="visually-hidden">{t.common.actions}</span>
                 </th>
               </tr>
             </thead>
@@ -259,7 +330,7 @@ function CategoryManager() {
                         />
                         <select
                           className="select"
-                          aria-label={`Color for ${c.name}`}
+                          aria-label={t.settings.colorFor(c.name)}
                           value={c.color}
                           onChange={(e) =>
                             dispatch({
@@ -268,8 +339,8 @@ function CategoryManager() {
                             })
                           }
                         >
-                          {COLOR_NAMES.map((n, i) => (
-                            <option key={n} value={i}>
+                          {t.colorNames.map((n, i) => (
+                            <option key={i} value={i}>
                               {n}
                             </option>
                           ))}
@@ -281,15 +352,15 @@ function CategoryManager() {
                         type="button"
                         className="btn btn-small btn-danger"
                         disabled={used}
-                        title={used ? 'Used by movements; change them first' : undefined}
+                        title={used ? t.settings.usedTitle : undefined}
                         aria-label={
                           used
-                            ? `Delete ${c.name} (unavailable: used by movements)`
-                            : `Delete ${c.name}`
+                            ? t.settings.deleteUnavailable(c.name)
+                            : t.settings.deleteNamed(c.name)
                         }
                         onClick={() => setToDelete(c)}
                       >
-                        Delete
+                        {t.common.delete}
                       </button>
                     </td>
                   </tr>
@@ -299,18 +370,18 @@ function CategoryManager() {
           </table>
         </div>
       )}
-      <p className="small muted">A category used by movements cannot be deleted.</p>
+      <p className="small muted">{t.settings.categoryNote}</p>
       <p role="status" className="small">
         {msg}
       </p>
       {toDelete && (
         <ConfirmDialog
-          title="Delete category?"
-          message={`"${toDelete.name}" will be deleted.`}
-          confirmLabel="Delete category"
+          title={t.settings.deleteCategoryTitle}
+          message={t.settings.deleteCategoryMessage(toDelete.name)}
+          confirmLabel={t.settings.deleteCategory}
           onConfirm={() => {
             dispatch({ type: 'category/delete', id: toDelete.id })
-            setMsg(`Deleted "${toDelete.name}".`)
+            setMsg(t.settings.categoryDeleted(toDelete.name))
           }}
           onClose={() => setToDelete(null)}
         />
@@ -328,6 +399,7 @@ function CategoryNameInput({
   isTaken: (name: string) => boolean
   onSave: (name: string) => void
 }) {
+  const { t } = useI18n()
   const [value, setValue] = useState(category.name)
   const [error, setError] = useState<string>()
   const errorId = useId()
@@ -335,8 +407,8 @@ function CategoryNameInput({
   function commit() {
     const name = value.trim()
     if (name === category.name) return setError(undefined)
-    if (!name) return setError('Enter a name.')
-    if (isTaken(name)) return setError('Name already used.')
+    if (!name) return setError(t.common.enterName)
+    if (isTaken(name)) return setError(t.settings.nameUsed)
     setError(undefined)
     onSave(name)
   }
@@ -345,7 +417,7 @@ function CategoryNameInput({
     <div className="field">
       <input
         className="input"
-        aria-label={`Name of category ${category.name}`}
+        aria-label={t.settings.categoryNameOf(category.name)}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? errorId : undefined}
         value={value}

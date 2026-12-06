@@ -1,21 +1,26 @@
-import type { AppData, Category, Period, Settings, Transaction, Wallet } from '@shared/types'
+import type {
+  AppData,
+  Category,
+  Language,
+  Period,
+  Settings,
+  Transaction,
+  Wallet,
+} from '@shared/types'
+import { PALETTE_SIZE } from '@shared/validate'
 import { newId } from '../lib/id'
+import { MESSAGES } from '../i18n/messages'
 
-export const DEFAULT_CATEGORIES: ReadonlyArray<Omit<Category, 'id'>> = [
-  { name: 'Food', color: 0 },
-  { name: 'Bills', color: 1 },
-  { name: 'Expenses', color: 2 },
-  { name: 'Transport', color: 3 },
-  { name: 'Leisure', color: 4 },
-  { name: 'Salary', color: 5 },
-  { name: 'Other', color: 6 },
-]
-
-export function initialData(): AppData {
+/** First-run data; the starter categories are named in the given language. */
+export function initialData(lang: Language = 'en'): AppData {
   return {
     version: 1,
-    settings: { currency: 'BRL', theme: 'system' },
-    categories: DEFAULT_CATEGORIES.map((c) => ({ ...c, id: newId() })),
+    settings: { currency: 'BRL', theme: 'system', language: 'system' },
+    categories: MESSAGES[lang].defaultCategories.map((name, i) => ({
+      id: newId(),
+      name,
+      color: i % PALETTE_SIZE,
+    })),
     wallets: [],
     periods: [],
     transactions: [],

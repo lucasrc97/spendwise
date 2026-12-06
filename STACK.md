@@ -7,7 +7,7 @@ movements (income/expense) by category and pie charts per period and across peri
 
 ## Kickoff Decisions
 
-- Preset: desktop app (Electron). UI language: English. Code, comments, docs: English.
+- Preset: desktop app (Electron). UI languages: English and Brazilian Portuguese (added after 0.1.0), chosen in Settings or following the system. Code, comments, docs: English.
 - UI: light + dark following the system, manual override in Settings; WCAG 2.2 AA; design system in `DESIGN.md`.
 - Data: local JSON file in the Electron `userData` folder; export/import JSON backup. No server, no login.
 - Currency: one app-wide ISO 4217 code chosen in Settings (default BRL); display only, no conversion.
@@ -43,7 +43,9 @@ movements (income/expense) by category and pie charts per period and across peri
 - Movements belong to a wallet and are matched to periods by date; periods in one wallet cannot overlap.
 - Categories are global (shared by all wallets) and store a palette slot (0-7), not a hex color.
 - All saved or imported data passes `parseAppData` (in the main process too) before use: shape, unique ids, existing references, no overlapping periods.
-- Numbers and dates use the OS regional locale (`app.getSystemLocale()`, via `lib/locale.ts`); amounts allow only the decimals the currency has.
+- UI text lives in `src/renderer/src/i18n` (`en.ts` defines the keys; every language implements `Messages`). Components read it with `useI18n()`; never hardcode user-facing text. Native dialogs in the main process use `src/main/messages.ts`.
+- Numbers, dates and the native date picker share one locale: the chosen language (`en` = en-US, `pt-BR`), or with "System" the locale Chromium started with. The main process reads the language before startup and passes it as Chromium's `--lang`, so the picker changes format only after a restart (Settings offers "Restart now").
+- Amounts allow only the decimals the currency has.
 
 ## Do Not Use
 
