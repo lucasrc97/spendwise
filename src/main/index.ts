@@ -1,0 +1,168 @@
+import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron'
+import { join } from 'node:path'
+import { parseAppData } from '@shared/validate'
+import { createStore, readJsonFile, writeJsonAtomic } from './storage'
+
+let store: ReturnType<typeof createStore>
+let mainWindow: BrowserWindow | null = null
+
+const FLUSH_TIMEOUT_MS = 3000
+
+/**
+ * Before the window closes, asks the page to save pending changes. If saving fails
+ * or takes too long, the user chooses whether to close anyway.
+ */
+function guardClose(win: BrowserWindow): void {
+  let allowClose = false
+  let waiting = false
+  win.on('close', (event) => {
+    if (allowClose) return
+    event.preventDefault()
+    if (waiting) return
+    waiting = true
+    const finish = (ok: boolean) => {
+      clearTimeout(timer)
+      ipcMain.removeListener('app:flush-done', onDone)
+      waiting = false
+      if (!ok) {
+        const choice = dialog.showMessageBoxSync(win, {
+          type: 'warning',
+          buttons: ['Keep SpendWise open', 'Close without saving'],
+          defaultId: 0,
+          cancelId: 0,
+          title: 'Unsaved changes',
+          message: 'Your latest changes could not be saved.',
+          detail: 'If you close now, they will be lost.',
+        })
+        if (choice !== 1) return
+      }
+      allowClose = true
+      win.close()
+    }
+    const onDone = (e: Electron.IpcMainEvent, ok: unknown) => {
+      if (e.sender === win.webContents) finish(ok === true)
+    }
+    ipcMain.on('app:flush-done', onDone)
+    const timer = setTimeout(() => finish(false), FLUSH_TIMEOUT_MS)
+    win.webContents.send('app:flush')
+  })
+}
+
+function createWindow(): void {
+  mainWindow = new BrowserWindow({
+    width: 1200,
+    height: 800,
+    minWidth: 380,
+    minHeight: 500,
+    title: 'SpendWise',
+    autoHideMenuBar: true,
+    show: false,
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webSecurity: true,
+    },
+  })
+
+  mainWindow.once('ready-to-show', () => mainWindow?.show())
+  guardClose(mainWindow)
+
+  // The app never navigates away or opens windows; external http(s) links go to the browser.
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (url !== mainWindow?.webContents.getURL()) event.preventDefault()
+  })
+
+  const devUrl = process.env['ELECTRON_RENDERER_URL']
+  if (!app.isPackaged && devUrl) {
+    void mainWindow.loadURL(devUrl)
+  } else {
+    void mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+  }
+}
+
+function isFromMainWindow(event: Electron.IpcMainInvokeEvent): boolean {
+  return mainWindow !== null && event.sender === mainWindow.webContents
+}
+
+function registerIpc(): void {
+  // The OS regional format (number and date style), which can differ from the UI language.
+  ipcMain.on('app:locale', (event) => {
+    event.returnValue = app.getSystemLocale() || app.getLocale()
+  })
+
+  ipcMain.handle('data:load', (event) => {
+    if (!isFromMainWindow(event)) throw new Error('Unauthorized sender')
+    return store.load()
+  })
+
+  ipcMain.handle('data:save', (event, data: unknown) => {
+    if (!isFromMainWindow(event)) throw new Error('Unauthorized sender')
+    return store.save(data)
+  })
+
+  ipcMain.handle('data:export', async (event, input: unknown) => {
+    if (!isFromMainWindow(event) || !mainWindow) throw new Error('Unauthorized sender')
+    const data = parseAppData(input)
+    if (!data) throw new Error('Refused to export invalid data')
+    const stamp = new Date().toISOString().slice(0, 10)
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: 'Export SpendWise data',
+      defaultPath: `spendwise-backup-${stamp}.json`,
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    })
+    if (result.canceled || !result.filePath) return false
+    await writeJsonAtomic(result.filePath, data)
+    return true
+  })
+
+  ipcMain.handle('data:import', async (event) => {
+    if (!isFromMainWindow(event) || !mainWindow) throw new Error('Unauthorized sender')
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'Import SpendWise data',
+      properties: ['openFile'],
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    })
+    const path = result.filePaths[0]
+    if (result.canceled || !path) return null
+    try {
+      return parseAppData(await readJsonFile(path))
+    } catch {
+      return null
+    }
+  })
+}
+
+// One instance only: two processes would each write their own copy of the data file.
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow) return
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.focus()
+  })
+
+  app.whenReady().then(() => {
+    // The app needs no browser permission (camera, notifications, geolocation...).
+    session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) =>
+      callback(false),
+    )
+    session.defaultSession.setPermissionCheckHandler(() => false)
+    store = createStore(app.getPath('userData'))
+    registerIpc()
+    createWindow()
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    })
+  })
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit()
+  })
+}
