@@ -9,8 +9,7 @@
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
     "types": [],
-    "baseUrl": ".",
-    "paths": { "@shared/*": ["src/shared/*"] },
+    "paths": { "@shared/*": ["./src/shared/*"] },
     "composite": true
   },
   "include": ["src/renderer/src/**/*", "src/shared/**/*", "src/preload/*.d.ts"]
