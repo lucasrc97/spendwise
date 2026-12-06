@@ -1,0 +1,183 @@
+---
+version: alpha
+name: SpendWise Design System
+description: Calm, compact desktop finance tracker; numbers first, color only where it carries meaning.
+colors:
+  primary: '#2563EB'
+  secondary: '#475569'
+  tertiary: '#1D4ED8'
+  neutral: '#64748B'
+  light:
+    background: '#F1F5F9'
+    surface: '#FFFFFF'
+    on-surface: '#0F172A'
+    on-surface-muted: '#475569'
+    border: '#CBD5E1'
+    primary: '#2563EB'
+    on-primary: '#FFFFFF'
+    income: '#15803D'
+    expense: '#B91C1C'
+  dark:
+    background: '#0B1120'
+    surface: '#111827'
+    on-surface: '#F1F5F9'
+    on-surface-muted: '#94A3B8'
+    border: '#334155'
+    primary: '#60A5FA'
+    on-primary: '#0F172A'
+    income: '#4ADE80'
+    expense: '#F87171'
+  error: '#B91C1C'
+  success: '#15803D'
+  warning: '#B45309'
+typography:
+  headline-lg:
+    fontFamily: system-ui
+    fontSize: 1.75rem
+    fontWeight: 700
+    lineHeight: 1.2
+  headline-md:
+    fontFamily: system-ui
+    fontSize: 1.25rem
+    fontWeight: 600
+    lineHeight: 1.25
+  body-md:
+    fontFamily: system-ui
+    fontSize: 1rem
+    fontWeight: 400
+    lineHeight: 1.5
+  body-sm:
+    fontFamily: system-ui
+    fontSize: 0.875rem
+    fontWeight: 400
+    lineHeight: 1.45
+  label-md:
+    fontFamily: system-ui
+    fontSize: 0.875rem
+    fontWeight: 600
+    lineHeight: 1.2
+  figure-lg:
+    fontFamily: system-ui
+    fontSize: 1.5rem
+    fontWeight: 700
+    lineHeight: 1.2
+rounded:
+  sm: 4px
+  md: 8px
+  lg: 16px
+spacing:
+  xs: 4px
+  sm: 8px
+  md: 16px
+  lg: 24px
+  xl: 40px
+---
+
+## Overview
+
+SpendWise is a desktop app for people tracking their own money across wallets and
+periods. The interface is calm and compact: figures are the loudest element, chrome is
+recessive, and color is reserved for income/expense and chart categories.
+
+## Colors
+
+- Light and dark are both selected palettes; the app follows the OS setting unless the
+  user picks one in Settings. The resolved theme is set as `data-theme` on `<html>`.
+- `border` is decorative (cards, dividers). Form fields use `border-input` (>= 3:1 in both themes), since their fill matches the surface behind them.
+- `income` and `expense` color figures only alongside a sign (`+`/`−`) or a word, never alone.
+- Chart categories use the validated 8-slot categorical palette in
+  `src/renderer/src/lib/palette.ts` (light and dark steps). Categories store the slot
+  number, never a hex. Light slots 2–5 are below 3:1 on white, so every chart has a
+  named legend and a table.
+
+## Typography
+
+System font stack. `figure-lg` for summary tiles; numbers use tabular figures.
+
+## Layout
+
+Sidebar (wallets, settings) beside the content from 720px; below 720px the sidebar
+stacks above the content. Content max width 1100px.
+
+## Elevation & Depth
+
+Flat: cards are `surface` on `background` with a 1px `border`. No shadows except dialogs.
+
+## Shapes
+
+`rounded.md` for cards, buttons and inputs; `rounded.lg` for dialogs; `rounded.sm` for swatches.
+
+## Motion & Micro-interaction
+
+Only hover/focus color transitions (120ms ease-out); disabled when `prefers-reduced-motion`.
+
+## Voice & Content Strategy
+
+English, sentence case. Terms: **Wallet**, **Period** (with open and close dates),
+**Movement** (an income or expense entry), **Category**. Buttons start with a verb
+("Add movement", "Save", "Delete wallet").
+
+## Components
+
+```yaml
+components:
+  button-primary:
+    backgroundColor: '{colors.light.primary}'
+    textColor: '{colors.light.on-primary}'
+    typography: '{typography.label-md}'
+    rounded: '{rounded.md}'
+    padding: 8px 16px
+  button-primary-hover:
+    backgroundColor: '{colors.tertiary}'
+  button-primary-disabled:
+    backgroundColor: '{colors.neutral}'
+  button-secondary:
+    backgroundColor: '{colors.light.surface}'
+    textColor: '{colors.light.on-surface}'
+    rounded: '{rounded.md}'
+    padding: 8px 16px
+  button-danger:
+    backgroundColor: '{colors.light.surface}'
+    textColor: '{colors.error}'
+    rounded: '{rounded.md}'
+  input:
+    backgroundColor: '{colors.light.surface}'
+    textColor: '{colors.light.on-surface}'
+    typography: '{typography.body-md}'
+    rounded: '{rounded.md}'
+    padding: 8px
+  input-error:
+    textColor: '{colors.error}'
+  card:
+    backgroundColor: '{colors.light.surface}'
+    textColor: '{colors.light.on-surface}'
+    rounded: '{rounded.md}'
+    padding: 16px
+  card-dark:
+    backgroundColor: '{colors.dark.surface}'
+    textColor: '{colors.dark.on-surface}'
+  stat-tile:
+    backgroundColor: '{colors.light.surface}'
+    typography: '{typography.figure-lg}'
+    rounded: '{rounded.md}'
+    padding: 16px
+  dialog:
+    backgroundColor: '{colors.light.surface}'
+    rounded: '{rounded.lg}'
+    padding: 24px
+  segmented-control:
+    rounded: '{rounded.md}'
+  category-swatch:
+    rounded: '{rounded.sm}'
+    size: 12px
+  empty-state:
+    textColor: '{colors.light.on-surface-muted}'
+    padding: 24px
+```
+
+## Do's and Don'ts
+
+- Do show amounts with `formatMoney` / `formatSigned` (Intl places the sign); never build strings by hand.
+- Do give every chart a legend with names and a table of the same figures.
+- Don't color a figure without a sign or a word next to it.
+- Don't use more than one primary button per view.

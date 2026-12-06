@@ -1,0 +1,30 @@
+{
+  "extends": ["stylelint-config-standard"],
+  "plugins": ["stylelint-declaration-strict-value"],
+  "rules": {
+    "scale-unlimited/declaration-strict-value": [
+      ["/color$/", "fill", "stroke", "border-radius", "font-family"],
+      {
+        "ignoreValues": [
+          "transparent",
+          "inherit",
+          "currentcolor",
+          "none",
+          "0",
+          "50%",
+          "initial",
+          "CanvasText",
+          "Highlight"
+        ]
+      }
+    ],
+    "selector-class-pattern": null,
+    "custom-property-empty-line-before": null
+  },
+  "overrides": [
+    {
+      "files": ["src/renderer/src/styles/tokens.css"],
+      "rules": { "scale-unlimited/declaration-strict-value": null }
+    }
+  ]
+}
