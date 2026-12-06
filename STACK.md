@@ -7,7 +7,7 @@ movements (income/expense) by category and pie charts per period and across peri
 
 ## Kickoff Decisions
 
-- Preset: desktop app (Electron). UI languages: English and Brazilian Portuguese (added after 0.1.0), chosen in Settings or following the system. Code, comments, docs: English.
+- Preset: desktop app (Electron). UI languages: English and Brazilian Portuguese (added in 0.2.0), chosen in Settings or following the system. Code, comments, docs: English.
 - UI: light + dark following the system, manual override in Settings; WCAG 2.2 AA; design system in `DESIGN.md`.
 - Data: local JSON file in the Electron `userData` folder; export/import JSON backup. No server, no login.
 - Currency: one app-wide ISO 4217 code chosen in Settings (default BRL); display only, no conversion.
