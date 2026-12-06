@@ -1,12 +1,13 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { AppData, SpendwiseApi } from '../shared/types'
+import type { AppData, LaunchInfo, SpendwiseApi } from '../shared/types'
 
 const api: SpendwiseApi = {
-  locale: String(ipcRenderer.sendSync('app:locale') ?? ''),
+  launch: ipcRenderer.sendSync('app:launch') as LaunchInfo,
   load: () => ipcRenderer.invoke('data:load'),
   save: (data: AppData) => ipcRenderer.invoke('data:save', data),
   exportData: (data: AppData) => ipcRenderer.invoke('data:export', data),
   importData: () => ipcRenderer.invoke('data:import'),
+  relaunch: () => ipcRenderer.invoke('app:relaunch'),
   onFlushRequest(handler) {
     const listener = () => {
       handler().then(

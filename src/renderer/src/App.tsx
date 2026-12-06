@@ -6,10 +6,21 @@ import { newId } from './lib/id'
 import { SettingsView } from './components/SettingsView'
 import { WalletForm } from './components/WalletForm'
 import { WalletView } from './components/WalletView'
+import { I18nProvider, useI18n } from './i18n'
 
 type Route = { page: 'wallet'; id: string } | { page: 'settings' } | { page: 'home' }
 
 export function App() {
+  const { data, api } = useStore()
+  return (
+    <I18nProvider pref={data.settings.language} launch={api.launch}>
+      <AppContent />
+    </I18nProvider>
+  )
+}
+
+function AppContent() {
+  const { t } = useI18n()
   const {
     data,
     dispatch,
@@ -27,7 +38,7 @@ export function App() {
   if (loadStatus === 'loading') {
     return (
       <main className="empty-state center" aria-busy="true">
-        <p>Loading your data…</p>
+        <p>{t.app.loading}</p>
       </main>
     )
   }
@@ -35,10 +46,10 @@ export function App() {
   if (loadStatus === 'error') {
     return (
       <main className="empty-state center">
-        <h1 tabIndex={-1}>Could not load your data</h1>
-        <p>The data file could not be read. Nothing was changed.</p>
+        <h1 tabIndex={-1}>{t.app.loadErrorTitle}</h1>
+        <p>{t.app.loadErrorText}</p>
         <button type="button" className="btn btn-primary" onClick={retryLoad}>
-          Try again
+          {t.app.tryAgain}
         </button>
       </main>
     )
@@ -56,12 +67,12 @@ export function App() {
   return (
     <ThemeContext.Provider value={theme}>
       <div className="app">
-        <nav className="sidebar" aria-label="Main">
+        <nav className="sidebar" aria-label={t.app.mainNav}>
           <div className="brand">SpendWise</div>
           <div className="stack">
-            <h2 className="tile-label">Wallets</h2>
+            <h2 className="tile-label">{t.app.wallets}</h2>
             {data.wallets.length === 0 ? (
-              <p className="small muted">No wallets yet.</p>
+              <p className="small muted">{t.app.noWallets}</p>
             ) : (
               <ul className="nav-list">
                 {data.wallets.map((w) => (
@@ -81,7 +92,7 @@ export function App() {
               </ul>
             )}
             <button type="button" className="btn" onClick={() => setAddingWallet(true)}>
-              Add wallet
+              {t.app.addWallet}
             </button>
           </div>
           <div className="sidebar-footer">
@@ -91,16 +102,16 @@ export function App() {
               aria-current={route.page === 'settings' ? 'page' : undefined}
               onClick={() => setRoute({ page: 'settings' })}
             >
-              Settings
+              {t.app.settings}
             </button>
             <p
               className={`save-status ${saveStatus === 'error' ? 'error' : ''}`}
               role="status"
               aria-live="polite"
             >
-              {saveStatus === 'saving' && 'Saving…'}
-              {saveStatus === 'saved' && 'All changes saved'}
-              {saveStatus === 'error' && 'Could not save your changes.'}
+              {saveStatus === 'saving' && t.app.saving}
+              {saveStatus === 'saved' && t.app.saved}
+              {saveStatus === 'error' && t.app.saveError}
             </p>
             {saveStatus === 'error' && (
               <button
@@ -108,7 +119,7 @@ export function App() {
                 className="btn btn-small"
                 onClick={() => saveNow().catch(() => undefined)}
               >
-                Try saving again
+                {t.app.retrySave}
               </button>
             )}
           </div>
@@ -119,11 +130,12 @@ export function App() {
             <div className="content-inner banner-wrap">
               <div className="alert" role="alert">
                 <p>
-                  Your data file could not be read, so SpendWise started empty. The old file was
-                  kept as <code>{recoveredFile}</code> in the app&apos;s data folder.
+                  {t.app.recoveredBefore}
+                  <code>{recoveredFile}</code>
+                  {t.app.recoveredAfter}
                 </p>
                 <button type="button" className="btn btn-small" onClick={dismissRecovered}>
-                  Dismiss
+                  {t.app.dismiss}
                 </button>
               </div>
             </div>
@@ -136,18 +148,15 @@ export function App() {
             <div className="content-inner">
               <section className="card empty-state center" aria-labelledby="welcome">
                 <h1 id="welcome" tabIndex={-1}>
-                  Welcome to SpendWise
+                  {t.app.welcomeTitle}
                 </h1>
-                <p>
-                  Create a wallet, add a period with its opening and closing dates, then record
-                  income and expenses by category.
-                </p>
+                <p>{t.app.welcomeText}</p>
                 <button
                   type="button"
                   className="btn btn-primary"
                   onClick={() => setAddingWallet(true)}
                 >
-                  Create your first wallet
+                  {t.app.createFirstWallet}
                 </button>
               </section>
             </div>
@@ -157,8 +166,8 @@ export function App() {
 
       {addingWallet && (
         <WalletForm
-          title="New wallet"
-          submitLabel="Add wallet"
+          title={t.app.newWallet}
+          submitLabel={t.app.addWallet}
           onSubmit={(name) => {
             const w = { id: newId(), name, createdAt: new Date().toISOString() }
             dispatch({ type: 'wallet/add', wallet: w })

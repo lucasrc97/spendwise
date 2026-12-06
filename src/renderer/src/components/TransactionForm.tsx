@@ -13,6 +13,7 @@ import { newId } from '../lib/id'
 import { Dialog } from './Dialog'
 import { Field } from './Field'
 import { Segmented } from './Segmented'
+import { useI18n } from '../i18n'
 
 const NEW_CATEGORY = '__new__'
 
@@ -43,6 +44,7 @@ export function TransactionForm({
   onSubmit,
   onClose,
 }: Props) {
+  const { t } = useI18n()
   const [name, setName] = useState(initial?.name ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
   const [type, setType] = useState<FlowType>(initial?.type ?? 'out')
@@ -62,22 +64,22 @@ export function TransactionForm({
     e.preventDefault()
     const next: Errors = {}
     const trimmedName = name.trim()
-    if (!trimmedName) next.name = 'Enter a name.'
+    if (!trimmedName) next.name = t.common.enterName
     const cents = parseAmount(amount, digits)
     if (cents === null) {
       next.amount =
         digits === 0
-          ? `Enter a whole amount greater than zero, for example ${centsToInput(1200, 0)}.`
-          : `Enter an amount greater than zero, for example ${centsToInput(1250, digits)}.`
+          ? t.txForm.wholeAmount(centsToInput(1200, 0))
+          : t.txForm.amountError(centsToInput(1250, digits))
     }
-    if (!isIsoDate(date)) next.date = 'Enter a date.'
+    if (!isIsoDate(date)) next.date = t.txForm.enterDate
 
     let newCategory: Category | undefined
     let finalCategoryId = categoryId
     if (categoryId === NEW_CATEGORY) {
       const catName = newCategoryName.trim()
       if (!catName) {
-        next.newCategory = 'Enter a name for the new category.'
+        next.newCategory = t.txForm.enterNewCategory
       } else {
         const existing = categories.find((c) => c.name.toLowerCase() === catName.toLowerCase())
         if (existing) {
@@ -88,7 +90,7 @@ export function TransactionForm({
         }
       }
     } else if (!categories.some((c) => c.id === categoryId)) {
-      next.category = 'Choose a category.'
+      next.category = t.txForm.chooseCategory
     }
 
     setErrors(next)
@@ -110,19 +112,19 @@ export function TransactionForm({
   }
 
   return (
-    <Dialog title={initial ? 'Edit movement' : 'Add movement'} onClose={onClose}>
+    <Dialog title={initial ? t.txForm.editTitle : t.txForm.addTitle} onClose={onClose}>
       <form ref={formRef} className="stack" onSubmit={handleSubmit} noValidate>
         <Segmented
-          legend="Type"
+          legend={t.txForm.type}
           value={type}
           options={[
-            { value: 'out', label: 'Expense (out)' },
-            { value: 'in', label: 'Income (in)' },
+            { value: 'out', label: t.txForm.expenseOut },
+            { value: 'in', label: t.txForm.incomeIn },
           ]}
           onChange={setType}
         />
         <div className="form-grid">
-          <Field label="Name" error={errors.name} className="span-all">
+          <Field label={t.common.name} error={errors.name} className="span-all">
             {(p) => (
               <input
                 {...p}
@@ -135,11 +137,9 @@ export function TransactionForm({
             )}
           </Field>
           <Field
-            label={`Amount (${currencySymbol(currency)})`}
+            label={t.txForm.amountLabel(currencySymbol(currency))}
             error={errors.amount}
-            hint={
-              preview !== null ? `= ${formatMoney(preview, currency)}` : 'Use . or , for decimals'
-            }
+            hint={preview !== null ? `= ${formatMoney(preview, currency)}` : t.txForm.amountHint}
           >
             {(p) => (
               <input
@@ -152,7 +152,7 @@ export function TransactionForm({
               />
             )}
           </Field>
-          <Field label="Date" error={errors.date}>
+          <Field label={t.txForm.date} error={errors.date}>
             {(p) => (
               <input
                 {...p}
@@ -163,7 +163,7 @@ export function TransactionForm({
               />
             )}
           </Field>
-          <Field label="Category" error={errors.category}>
+          <Field label={t.common.category} error={errors.category}>
             {(p) => (
               <select
                 {...p}
@@ -176,12 +176,12 @@ export function TransactionForm({
                     {c.name}
                   </option>
                 ))}
-                <option value={NEW_CATEGORY}>+ New category…</option>
+                <option value={NEW_CATEGORY}>{t.txForm.newCategoryOption}</option>
               </select>
             )}
           </Field>
           {categoryId === NEW_CATEGORY && (
-            <Field label="New category name" error={errors.newCategory}>
+            <Field label={t.txForm.newCategoryName} error={errors.newCategory}>
               {(p) => (
                 <input
                   {...p}
@@ -193,7 +193,7 @@ export function TransactionForm({
               )}
             </Field>
           )}
-          <Field label="Description (optional)" className="span-all">
+          <Field label={t.txForm.descriptionOptional} className="span-all">
             {(p) => (
               <textarea
                 {...p}
@@ -207,10 +207,10 @@ export function TransactionForm({
         </div>
         <div className="form-actions">
           <button type="button" className="btn" onClick={onClose}>
-            Cancel
+            {t.common.cancel}
           </button>
           <button type="submit" className="btn btn-primary">
-            {initial ? 'Save' : 'Add movement'}
+            {initial ? t.common.save : t.txForm.add}
           </button>
         </div>
       </form>

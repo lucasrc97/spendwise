@@ -48,12 +48,16 @@ export function formatRange(start: IsoDate, end: IsoDate, locale = getLocale()):
   return fmt.formatRange(new Date(Date.UTC(y1, m1 - 1, d1)), new Date(Date.UTC(y2, m2 - 1, d2)))
 }
 
-/** A name for a period, from its start month ("December 2026"). */
+/**
+ * A name for a period, from its start month ("December 2026"). The first letter is
+ * capitalized, as a title: Portuguese writes month names in lowercase ("dezembro de 2026").
+ */
 export function monthLabel(iso: IsoDate, locale = getLocale()): string {
   const [y, m] = toParts(iso)
-  return new Intl.DateTimeFormat(locale, {
+  const label = new Intl.DateTimeFormat(locale, {
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC',
   }).format(new Date(Date.UTC(y, m - 1, 1)))
+  return label.charAt(0).toLocaleUpperCase(locale) + label.slice(1)
 }

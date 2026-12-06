@@ -3,6 +3,7 @@ import { formatDate } from '../lib/dates'
 import { formatSigned } from '../lib/money'
 import { seriesColor } from '../lib/palette'
 import { useTheme } from '../lib/themeContext'
+import { useI18n } from '../i18n'
 
 interface Props {
   txs: Transaction[]
@@ -14,41 +15,42 @@ interface Props {
 
 export function TransactionTable({ txs, categories, currency, onEdit, onDelete }: Props) {
   const theme = useTheme()
+  const { t } = useI18n()
   const byId = new Map(categories.map((c) => [c.id, c]))
 
   if (txs.length === 0) {
-    return <p className="empty-state">No movements in this period yet.</p>
+    return <p className="empty-state">{t.txTable.empty}</p>
   }
 
   return (
     <div className="table-wrap">
       <table className="table">
-        <caption className="visually-hidden">Movements in this period, newest first</caption>
+        <caption className="visually-hidden">{t.txTable.caption}</caption>
         <thead>
           <tr>
-            <th scope="col">Date</th>
-            <th scope="col">Name</th>
-            <th scope="col">Category</th>
+            <th scope="col">{t.txTable.date}</th>
+            <th scope="col">{t.common.name}</th>
+            <th scope="col">{t.common.category}</th>
             <th scope="col" className="hide-narrow">
-              Type
+              {t.txTable.type}
             </th>
             <th scope="col" className="right">
-              Amount
+              {t.common.amount}
             </th>
             <th scope="col">
-              <span className="visually-hidden">Actions</span>
+              <span className="visually-hidden">{t.common.actions}</span>
             </th>
           </tr>
         </thead>
         <tbody>
-          {txs.map((t) => {
-            const cat = byId.get(t.categoryId)
+          {txs.map((tx) => {
+            const cat = byId.get(tx.categoryId)
             return (
-              <tr key={t.id}>
-                <td className="num">{formatDate(t.date)}</td>
+              <tr key={tx.id}>
+                <td className="num">{formatDate(tx.date)}</td>
                 <td>
-                  <div>{t.name}</div>
-                  {t.description && <div className="muted">{t.description}</div>}
+                  <div>{tx.name}</div>
+                  {tx.description && <div className="muted">{tx.description}</div>}
                 </td>
                 <td>
                   <span className="cat-cell">
@@ -57,30 +59,32 @@ export function TransactionTable({ txs, categories, currency, onEdit, onDelete }
                       style={{ background: seriesColor(cat?.color ?? 0, theme) }}
                       aria-hidden="true"
                     />
-                    {cat?.name ?? 'Unknown category'}
+                    {cat?.name ?? t.common.unknownCategory}
                   </span>
                 </td>
-                <td className="hide-narrow">{t.type === 'in' ? 'Income' : 'Expense'}</td>
-                <td className={`right num ${t.type === 'in' ? 'income' : 'expense'}`}>
-                  {formatSigned(t.type === 'in' ? t.amount : -t.amount, currency)}
+                <td className="hide-narrow">
+                  {tx.type === 'in' ? t.txTable.income : t.txTable.expense}
+                </td>
+                <td className={`right num ${tx.type === 'in' ? 'income' : 'expense'}`}>
+                  {formatSigned(tx.type === 'in' ? tx.amount : -tx.amount, currency)}
                 </td>
                 <td>
                   <div className="row actions">
                     <button
                       type="button"
                       className="btn btn-small"
-                      onClick={() => onEdit(t)}
-                      aria-label={`Edit ${t.name}, ${formatDate(t.date)}`}
+                      onClick={() => onEdit(tx)}
+                      aria-label={t.txTable.editLabel(tx.name, formatDate(tx.date))}
                     >
-                      Edit
+                      {t.common.edit}
                     </button>
                     <button
                       type="button"
                       className="btn btn-small btn-danger"
-                      onClick={() => onDelete(t)}
-                      aria-label={`Delete ${t.name}, ${formatDate(t.date)}`}
+                      onClick={() => onDelete(tx)}
+                      aria-label={t.txTable.deleteLabel(tx.name, formatDate(tx.date))}
                     >
-                      Delete
+                      {t.common.delete}
                     </button>
                   </div>
                 </td>

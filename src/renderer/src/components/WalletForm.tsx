@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { useFocusFirstInvalid } from '../lib/useFocusFirstInvalid'
 import { Dialog } from './Dialog'
 import { Field } from './Field'
+import { useI18n } from '../i18n'
 
 interface Props {
   title: string
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function WalletForm({ title, initialName = '', submitLabel, onSubmit, onClose }: Props) {
+  const { t } = useI18n()
   const [name, setName] = useState(initialName)
   const [error, setError] = useState<string>()
   const formRef = useRef<HTMLFormElement>(null)
@@ -21,7 +23,7 @@ export function WalletForm({ title, initialName = '', submitLabel, onSubmit, onC
     e.preventDefault()
     const trimmed = name.trim()
     if (!trimmed) {
-      setError('Enter a name for the wallet.')
+      setError(t.walletForm.enterName)
       return
     }
     onSubmit(trimmed)
@@ -31,7 +33,7 @@ export function WalletForm({ title, initialName = '', submitLabel, onSubmit, onC
   return (
     <Dialog title={title} onClose={onClose}>
       <form ref={formRef} className="stack" onSubmit={handleSubmit} noValidate>
-        <Field label="Name" error={error}>
+        <Field label={t.common.name} error={error}>
           {(p) => (
             <input
               {...p}
@@ -45,7 +47,7 @@ export function WalletForm({ title, initialName = '', submitLabel, onSubmit, onC
         </Field>
         <div className="form-actions">
           <button type="button" className="btn" onClick={onClose}>
-            Cancel
+            {t.common.cancel}
           </button>
           <button type="submit" className="btn btn-primary">
             {submitLabel}

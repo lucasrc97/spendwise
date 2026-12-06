@@ -6,6 +6,7 @@ import { findOverlap } from '../lib/calc'
 import { formatRange, monthLabel } from '../lib/dates'
 import { Dialog } from './Dialog'
 import { Field } from './Field'
+import { useI18n } from '../i18n'
 
 interface Props {
   walletId: string
@@ -22,6 +23,7 @@ interface Errors {
 }
 
 export function PeriodForm({ walletId, periods, initial, onSubmit, onClose }: Props) {
+  const { t } = useI18n()
   const [name, setName] = useState(initial.name)
   const [start, setStart] = useState(initial.start)
   const [end, setEnd] = useState(initial.end)
@@ -33,15 +35,15 @@ export function PeriodForm({ walletId, periods, initial, onSubmit, onClose }: Pr
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
     const next: Errors = {}
-    if (!isIsoDate(start)) next.start = 'Enter the opening date.'
-    if (!isIsoDate(end)) next.end = 'Enter the closing date.'
+    if (!isIsoDate(start)) next.start = t.periodForm.enterOpening
+    if (!isIsoDate(end)) next.end = t.periodForm.enterClosing
     if (!next.start && !next.end && end < start) {
-      next.end = 'The closing date must be on or after the opening date.'
+      next.end = t.periodForm.closingBeforeOpening
     }
     if (!next.start && !next.end) {
       const clash = findOverlap(periods, { walletId, start, end }, initial.id)
       if (clash) {
-        next.form = `These dates overlap "${clash.name}" (${formatRange(clash.start, clash.end)}). Periods in a wallet cannot overlap.`
+        next.form = t.periodForm.overlap(clash.name, formatRange(clash.start, clash.end))
       }
     }
     setErrors(next)
@@ -51,7 +53,7 @@ export function PeriodForm({ walletId, periods, initial, onSubmit, onClose }: Pr
   }
 
   return (
-    <Dialog title={editing ? 'Edit period' : 'New period'} onClose={onClose}>
+    <Dialog title={editing ? t.periodForm.editTitle : t.periodForm.newTitle} onClose={onClose}>
       <form ref={formRef} className="stack" onSubmit={handleSubmit} noValidate>
         {errors.form && (
           <p className="alert" role="alert">
@@ -59,7 +61,7 @@ export function PeriodForm({ walletId, periods, initial, onSubmit, onClose }: Pr
           </p>
         )}
         <div className="form-grid">
-          <Field label="Opening date" error={errors.start}>
+          <Field label={t.periodForm.opening} error={errors.start}>
             {(p) => (
               <input
                 {...p}
@@ -72,7 +74,7 @@ export function PeriodForm({ walletId, periods, initial, onSubmit, onClose }: Pr
               />
             )}
           </Field>
-          <Field label="Closing date" error={errors.end}>
+          <Field label={t.periodForm.closing} error={errors.end}>
             {(p) => (
               <input
                 {...p}
@@ -86,9 +88,9 @@ export function PeriodForm({ walletId, periods, initial, onSubmit, onClose }: Pr
             )}
           </Field>
           <Field
-            label="Name (optional)"
+            label={t.periodForm.nameOptional}
             className="span-all"
-            hint={isIsoDate(start) ? `Leave empty to use "${monthLabel(start)}".` : undefined}
+            hint={isIsoDate(start) ? t.periodForm.nameHint(monthLabel(start)) : undefined}
           >
             {(p) => (
               <input
@@ -103,10 +105,10 @@ export function PeriodForm({ walletId, periods, initial, onSubmit, onClose }: Pr
         </div>
         <div className="form-actions">
           <button type="button" className="btn" onClick={onClose}>
-            Cancel
+            {t.common.cancel}
           </button>
           <button type="submit" className="btn btn-primary">
-            {editing ? 'Save' : 'Add period'}
+            {editing ? t.common.save : t.periodForm.add}
           </button>
         </div>
       </form>

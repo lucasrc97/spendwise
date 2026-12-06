@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useI18n } from '../i18n'
 
 interface Props {
   title: string
@@ -56,12 +57,13 @@ interface ConfirmProps {
 }
 
 export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onClose }: ConfirmProps) {
+  const { t } = useI18n()
   return (
     <Dialog title={title} onClose={onClose}>
       <p>{message}</p>
       <div className="form-actions">
         <button type="button" className="btn" onClick={onClose}>
-          Cancel
+          {t.common.cancel}
         </button>
         <button
           type="button"

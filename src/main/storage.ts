@@ -1,7 +1,8 @@
-import { promises as fs } from 'node:fs'
+import { promises as fs, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { parseAppData } from '@shared/validate'
-import type { AppData, LoadResult } from '@shared/types'
+import { isLanguagePref } from '@shared/language'
+import type { AppData, LanguagePref, LoadResult } from '@shared/types'
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024
 const RENAME_RETRIES = 5
@@ -13,6 +14,21 @@ export async function readJsonFile(path: string): Promise<unknown> {
   const stat = await fs.stat(path)
   if (stat.size > MAX_FILE_BYTES) throw new FileTooLargeError('File is larger than 20 MB')
   return JSON.parse(await fs.readFile(path, 'utf8'))
+}
+
+/**
+ * Reads only the language setting, synchronously, before the app is ready: Chromium's
+ * language must be set before then. Anything unreadable means the system language.
+ */
+export function readLanguagePrefSync(path: string): LanguagePref {
+  try {
+    if (statSync(path).size > MAX_FILE_BYTES) return 'system'
+    const raw: unknown = JSON.parse(readFileSync(path, 'utf8'))
+    const settings = (raw as { settings?: { language?: unknown } } | null)?.settings
+    return isLanguagePref(settings?.language) ? settings.language : 'system'
+  } catch {
+    return 'system'
+  }
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -49,8 +65,10 @@ export async function writeJsonAtomic(path: string, data: AppData): Promise<void
   }
 }
 
+export const dataFilePath = (dir: string) => join(dir, 'spendwise-data.json')
+
 export function createStore(dir: string) {
-  const file = join(dir, 'spendwise-data.json')
+  const file = dataFilePath(dir)
   let queue: Promise<void> = Promise.resolve()
 
   /** Keeps an unusable file aside so the next save cannot overwrite it. */

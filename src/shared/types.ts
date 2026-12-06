@@ -1,5 +1,9 @@
 export type FlowType = 'in' | 'out'
 export type ThemePref = 'system' | 'light' | 'dark'
+/** A language the UI is translated into. */
+export type Language = 'en' | 'pt-BR'
+/** The language setting: a fixed language, or the operating system's. */
+export type LanguagePref = 'system' | Language
 
 /** ISO date, `YYYY-MM-DD`, with no time zone. */
 export type IsoDate = string
@@ -41,6 +45,7 @@ export interface Settings {
   /** ISO 4217 currency code, for example BRL or USD. */
   currency: string
   theme: ThemePref
+  language: LanguagePref
 }
 
 export interface AppData {
@@ -60,8 +65,8 @@ export interface LoadResult {
 }
 
 export interface SpendwiseApi {
-  /** OS regional-format locale (BCP 47), if known. */
-  locale?: string
+  /** How the app was started; absent outside Electron. */
+  launch?: LaunchInfo
   load(): Promise<LoadResult>
   save(data: AppData): Promise<void>
   exportData(data: AppData): Promise<boolean>
@@ -71,4 +76,15 @@ export interface SpendwiseApi {
    * Returns a function that unregisters it. Absent outside Electron.
    */
   onFlushRequest?(handler: () => Promise<void>): () => void
+  /** Saves, closes and starts the app again. Absent outside Electron. */
+  relaunch?(): Promise<void>
+}
+
+export interface LaunchInfo {
+  /** The language setting applied when the app started (it sets the calendar's format). */
+  language: LanguagePref
+  /** The locale Chromium runs with, which the native date picker follows (BCP 47). */
+  locale: string
+  /** The operating system's display language (BCP 47). */
+  systemLanguage: string
 }
