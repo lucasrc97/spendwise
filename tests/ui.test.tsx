@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import axe from 'axe-core'
 import { App } from '../src/renderer/src/App'
@@ -286,6 +286,23 @@ describe('SpendWise UI', () => {
     renderApp(api)
     expect(await screen.findByRole('region', { name: 'Totais do período' })).toHaveTextContent(
       /Saldo em \d{1,2} de [a-zç]+\.? de \d{4}/,
+    )
+  })
+
+  it('lets keyboard users move through languages and confirm with Enter', async () => {
+    const user = userEvent.setup()
+    const { api } = memoryApi(seeded())
+    api.relaunch = async () => undefined
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    const select = screen.getByRole('combobox', { name: 'Language' })
+    // What a closed select does on Windows: an arrow key changes the value at once.
+    fireEvent.keyDown(select, { key: 'ArrowDown' })
+    fireEvent.change(select, { target: { value: 'pt-BR' } })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.keyDown(select, { key: 'Enter' })
+    expect(screen.getByRole('dialog', { name: 'Restart required' })).toHaveAccessibleDescription(
+      'SpendWise needs to restart to change the language.',
     )
   })
 

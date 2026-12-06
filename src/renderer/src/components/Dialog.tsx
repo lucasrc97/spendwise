@@ -3,12 +3,14 @@ import { useI18n } from '../i18n'
 
 interface Props {
   title: string
+  /** Id of the element that explains the dialog, read out after its title. */
+  describedById?: string
   onClose: () => void
   children: ReactNode
 }
 
 /** Modal built on the native <dialog>: focus is trapped and Escape closes it. */
-export function Dialog({ title, onClose, children }: Props) {
+export function Dialog({ title, describedById, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const onCloseRef = useRef(onClose)
@@ -39,7 +41,7 @@ export function Dialog({ title, onClose, children }: Props) {
   }, [])
 
   return (
-    <dialog ref={ref} className="dialog" aria-labelledby={titleId}>
+    <dialog ref={ref} className="dialog" aria-labelledby={titleId} aria-describedby={describedById}>
       <div className="dialog-body">
         <h2 id={titleId}>{title}</h2>
         {children}
@@ -67,9 +69,10 @@ export function ConfirmDialog({
   onClose,
 }: ConfirmProps) {
   const { t } = useI18n()
+  const messageId = useId()
   return (
-    <Dialog title={title} onClose={onClose}>
-      <p>{message}</p>
+    <Dialog title={title} describedById={messageId} onClose={onClose}>
+      <p id={messageId}>{message}</p>
       <div className="form-actions">
         <button type="button" className="btn" onClick={onClose}>
           {t.common.cancel}

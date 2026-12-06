@@ -110,26 +110,59 @@ function LanguageSettings() {
   const { data, api, saveThenApply } = useStore()
   const { t } = useI18n()
   const { language } = data.settings
-  const [pending, setPending] = useState<Language | null>(null)
+  const [draft, setDraft] = useState(language)
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // Refs, because focus and change events can arrive before React re-renders.
+  const askingRef = useRef(false)
+  const busyRef = useRef(false)
+  // On Windows, arrow keys and typing on a closed select change it at once; those
+  // changes only move the choice, and Enter or leaving the field confirms it.
+  const fromKeyboard = useRef(false)
+
+  function confirm(next: Language) {
+    if (next === language || askingRef.current || busyRef.current) return
+    // Outside Electron there is nothing to restart, so the change applies at once.
+    if (!api.relaunch) return void apply(next)
+    askingRef.current = true
+    setAsking(true)
+  }
+
+  function closeDialog() {
+    askingRef.current = false
+    setAsking(false)
+    if (!busyRef.current) setDraft(language)
+  }
 
   async function apply(lang: Language) {
+    busyRef.current = true
+    setBusy(true)
     setError('')
     const setLanguage = (l: Language) =>
       saveThenApply({ type: 'settings/update', patch: { language: l } })
+    const fail = (message: string) => {
+      busyRef.current = false
+      setBusy(false)
+      setDraft(language)
+      setError(message)
+    }
     try {
       await setLanguage(lang)
     } catch {
-      return setError(api.relaunch ? t.settings.restartSaveError : t.app.saveError)
+      return fail(api.relaunch ? t.settings.restartSaveError : t.app.saveError)
     }
-    if (!api.relaunch) return
+    if (!api.relaunch) {
+      busyRef.current = false
+      return setBusy(false)
+    }
     try {
       // The native calendar takes its format from the language the app started with.
       await api.relaunch()
     } catch {
       // Without a restart the calendar keeps the old format, so the old language returns.
       await setLanguage(language).catch(() => undefined)
-      setError(t.settings.restartError)
+      fail(t.settings.restartError)
     }
   }
 
@@ -141,13 +174,25 @@ function LanguageSettings() {
           <select
             {...p}
             className="select"
-            value={pending ?? language}
+            value={draft}
+            disabled={busy}
+            onPointerDown={() => {
+              fromKeyboard.current = false
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                confirm(draft)
+              } else if (e.key !== 'Tab' && e.key !== 'Shift') {
+                fromKeyboard.current = true
+              }
+            }}
             onChange={(e) => {
               const next = e.target.value as Language
-              // Outside Electron there is nothing to restart, so the change applies at once.
-              if (api.relaunch) setPending(next)
-              else void apply(next)
+              setDraft(next)
+              if (!fromKeyboard.current) confirm(next)
             }}
+            onBlur={() => confirm(draft)}
           >
             {LANGUAGES.map((l) => (
               <option key={l} value={l} lang={l}>
@@ -157,19 +202,22 @@ function LanguageSettings() {
           </select>
         )}
       </Field>
+      <p role="status" className={busy ? 'small' : 'visually-hidden'}>
+        {busy ? t.settings.restarting : ''}
+      </p>
       {error && (
         <p role="alert" className="field-error">
           {error}
         </p>
       )}
-      {pending && (
+      {asking && (
         <ConfirmDialog
           title={t.settings.restartTitle}
           message={t.settings.restartMessage}
           confirmLabel={t.settings.ok}
           tone="primary"
-          onConfirm={() => void apply(pending)}
-          onClose={() => setPending(null)}
+          onConfirm={() => void apply(draft)}
+          onClose={closeDialog}
         />
       )}
     </section>
