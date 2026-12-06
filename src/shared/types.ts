@@ -1,0 +1,74 @@
+export type FlowType = 'in' | 'out'
+export type ThemePref = 'system' | 'light' | 'dark'
+
+/** ISO date, `YYYY-MM-DD`, with no time zone. */
+export type IsoDate = string
+
+export interface Category {
+  id: string
+  name: string
+  /** Index into the categorical palette (0-7); the hex differs per theme. */
+  color: number
+}
+
+export interface Wallet {
+  id: string
+  name: string
+  createdAt: string
+}
+
+export interface Period {
+  id: string
+  walletId: string
+  name: string
+  start: IsoDate
+  end: IsoDate
+}
+
+export interface Transaction {
+  id: string
+  walletId: string
+  name: string
+  description: string
+  categoryId: string
+  type: FlowType
+  /** Amount in minor units (cents), always positive. */
+  amount: number
+  date: IsoDate
+}
+
+export interface Settings {
+  /** ISO 4217 currency code, for example BRL or USD. */
+  currency: string
+  theme: ThemePref
+}
+
+export interface AppData {
+  version: 1
+  settings: Settings
+  categories: Category[]
+  wallets: Wallet[]
+  periods: Period[]
+  transactions: Transaction[]
+}
+
+export interface LoadResult {
+  /** Null on first run, or when the file was unusable and moved aside. */
+  data: unknown
+  /** Name of the file the unusable data was moved to, if that happened. */
+  recoveredFile?: string
+}
+
+export interface SpendwiseApi {
+  /** OS regional-format locale (BCP 47), if known. */
+  locale?: string
+  load(): Promise<LoadResult>
+  save(data: AppData): Promise<void>
+  exportData(data: AppData): Promise<boolean>
+  importData(): Promise<unknown>
+  /**
+   * Registers what to run before the window closes (save pending changes).
+   * Returns a function that unregisters it. Absent outside Electron.
+   */
+  onFlushRequest?(handler: () => Promise<void>): () => void
+}
