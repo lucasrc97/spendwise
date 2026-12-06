@@ -1,0 +1,370 @@
+import { useId, useRef, useState, type FormEvent } from 'react'
+import { useFocusFirstInvalid } from '../lib/useFocusFirstInvalid'
+import type { Category, ThemePref } from '@shared/types'
+import { isCurrencyCode, PALETTE_SIZE } from '@shared/validate'
+import { useStore } from '../state/store'
+import { isCategoryUsed } from '../state/reducer'
+import { COMMON_CURRENCIES, currencySymbol, formatMoney } from '../lib/money'
+import { COLOR_NAMES, seriesColor } from '../lib/palette'
+import { useTheme } from '../lib/themeContext'
+import { newId } from '../lib/id'
+import { ConfirmDialog } from './Dialog'
+import { Field } from './Field'
+import { Segmented } from './Segmented'
+
+const OTHER = '__other__'
+
+export function SettingsView() {
+  const { data, dispatch, api } = useStore()
+  const { currency, theme } = data.settings
+  const [backupMsg, setBackupMsg] = useState('')
+  const [confirmImport, setConfirmImport] = useState<typeof data | null>(null)
+
+  async function doExport() {
+    try {
+      const ok = await api.exportData(data)
+      setBackupMsg(ok ? 'Data exported.' : 'Export cancelled.')
+    } catch {
+      setBackupMsg('Could not export the data.')
+    }
+  }
+
+  async function doImport() {
+    try {
+      const imported = await api.importData()
+      if (imported === null) {
+        setBackupMsg('Nothing imported: the file was not chosen or is not a SpendWise backup.')
+        return
+      }
+      setConfirmImport(imported as typeof data)
+    } catch {
+      setBackupMsg('Could not read the file.')
+    }
+  }
+
+  return (
+    <div className="content-inner">
+      <h1 tabIndex={-1}>Settings</h1>
+
+      {/* Keyed by currency: an import or a new code resets the form to the saved value. */}
+      <CurrencySettings key={currency} />
+
+      <section className="card" aria-labelledby="theme-title">
+        <h2 id="theme-title">Appearance</h2>
+        <Segmented<ThemePref>
+          legend="Theme"
+          value={theme}
+          options={[
+            { value: 'system', label: 'System' },
+            { value: 'light', label: 'Light' },
+            { value: 'dark', label: 'Dark' },
+          ]}
+          onChange={(t) => dispatch({ type: 'settings/update', patch: { theme: t } })}
+        />
+      </section>
+
+      <CategoryManager />
+
+      <section className="card" aria-labelledby="backup-title">
+        <h2 id="backup-title">Backup</h2>
+        <p className="small muted">
+          Export saves all wallets, periods, movements and settings to a JSON file. Import replaces
+          everything with the file&apos;s contents.
+        </p>
+        <div className="row">
+          <button type="button" className="btn" onClick={doExport}>
+            Export data
+          </button>
+          <button type="button" className="btn" onClick={doImport}>
+            Import data
+          </button>
+        </div>
+        <p role="status" className="small">
+          {backupMsg}
+        </p>
+      </section>
+
+      {confirmImport && (
+        <ConfirmDialog
+          title="Replace all data?"
+          message={`The backup has ${confirmImport.wallets.length} wallet(s) and ${confirmImport.transactions.length} movement(s). Everything currently in SpendWise will be replaced.`}
+          confirmLabel="Replace data"
+          onConfirm={() => {
+            dispatch({ type: 'replace', data: confirmImport })
+            setBackupMsg('Data imported.')
+          }}
+          onClose={() => setConfirmImport(null)}
+        />
+      )}
+    </div>
+  )
+}
+
+function CurrencySettings() {
+  const { data, dispatch } = useStore()
+  const { currency } = data.settings
+  const isCommon = (COMMON_CURRENCIES as readonly string[]).includes(currency)
+  const [customMode, setCustomMode] = useState(!isCommon)
+  const [customCode, setCustomCode] = useState(isCommon ? '' : currency)
+  const [codeError, setCodeError] = useState<string>()
+  const codeFormRef = useRef<HTMLFormElement>(null)
+  useFocusFirstInvalid(codeFormRef, codeError)
+
+  function applyCustom(e: FormEvent) {
+    e.preventDefault()
+    const code = customCode.trim().toUpperCase()
+    if (!isCurrencyCode(code)) {
+      setCodeError('Enter a three-letter ISO 4217 code, for example BRL, USD or EUR.')
+      return
+    }
+    setCodeError(undefined)
+    dispatch({ type: 'settings/update', patch: { currency: code } })
+  }
+
+  return (
+    <section className="card" aria-labelledby="currency-title">
+      <h2 id="currency-title">Currency</h2>
+      <div className="form-grid">
+        <Field label="Currency" hint={`Example: ${formatMoney(123456, currency)}`}>
+          {(p) => (
+            <select
+              {...p}
+              className="select"
+              value={customMode ? OTHER : currency}
+              onChange={(e) => {
+                if (e.target.value === OTHER) {
+                  setCustomMode(true)
+                  setCustomCode(currency)
+                } else {
+                  setCustomMode(false)
+                  dispatch({ type: 'settings/update', patch: { currency: e.target.value } })
+                }
+              }}
+            >
+              {COMMON_CURRENCIES.map((c) => (
+                <option key={c} value={c}>
+                  {c} ({currencySymbol(c)})
+                </option>
+              ))}
+              <option value={OTHER}>Other code…</option>
+            </select>
+          )}
+        </Field>
+        {customMode && (
+          <form ref={codeFormRef} onSubmit={applyCustom} className="row row-end" noValidate>
+            <Field label="ISO currency code" error={codeError}>
+              {(p) => (
+                <input
+                  {...p}
+                  className="input"
+                  value={customCode}
+                  maxLength={3}
+                  onChange={(e) => setCustomCode(e.target.value)}
+                />
+              )}
+            </Field>
+            <button type="submit" className="btn">
+              Apply
+            </button>
+          </form>
+        )}
+      </div>
+      <p className="small muted">
+        Changing the currency changes only how amounts are shown; it does not convert them.
+      </p>
+    </section>
+  )
+}
+
+function CategoryManager() {
+  const { data, dispatch } = useStore()
+  const theme = useTheme()
+  const [newName, setNewName] = useState('')
+  const [error, setError] = useState<string>()
+  const addFormRef = useRef<HTMLFormElement>(null)
+  useFocusFirstInvalid(addFormRef, error)
+  const [msg, setMsg] = useState('')
+  const [toDelete, setToDelete] = useState<Category | null>(null)
+
+  const nameTaken = (name: string, exceptId?: string) =>
+    data.categories.some((c) => c.id !== exceptId && c.name.toLowerCase() === name.toLowerCase())
+
+  function add(e: FormEvent) {
+    e.preventDefault()
+    const name = newName.trim()
+    if (!name) return setError('Enter a name.')
+    if (nameTaken(name)) return setError('A category with this name already exists.')
+    setError(undefined)
+    dispatch({
+      type: 'category/add',
+      category: { id: newId(), name, color: data.categories.length % PALETTE_SIZE },
+    })
+    setNewName('')
+    setMsg(`Added "${name}".`)
+  }
+
+  return (
+    <section className="card" aria-labelledby="categories-title">
+      <h2 id="categories-title">Categories</h2>
+      <form ref={addFormRef} className="row row-end" onSubmit={add} noValidate>
+        <Field label="New category" error={error}>
+          {(p) => (
+            <input
+              {...p}
+              className="input"
+              value={newName}
+              maxLength={60}
+              onChange={(e) => setNewName(e.target.value)}
+            />
+          )}
+        </Field>
+        <button type="submit" className="btn">
+          Add category
+        </button>
+      </form>
+      {data.categories.length === 0 ? (
+        <p className="empty-state">No categories yet. Add one above.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Color</th>
+                <th scope="col">
+                  <span className="visually-hidden">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.categories.map((c) => {
+                const used = isCategoryUsed(data, c.id)
+                return (
+                  <tr key={c.id}>
+                    <td>
+                      <CategoryNameInput
+                        category={c}
+                        isTaken={(n) => nameTaken(n, c.id)}
+                        onSave={(name) =>
+                          dispatch({ type: 'category/update', category: { ...c, name } })
+                        }
+                      />
+                    </td>
+                    <td>
+                      <span className="cat-cell">
+                        <span
+                          className="swatch"
+                          style={{ background: seriesColor(c.color, theme) }}
+                          aria-hidden="true"
+                        />
+                        <select
+                          className="select"
+                          aria-label={`Color for ${c.name}`}
+                          value={c.color}
+                          onChange={(e) =>
+                            dispatch({
+                              type: 'category/update',
+                              category: { ...c, color: Number(e.target.value) },
+                            })
+                          }
+                        >
+                          {COLOR_NAMES.map((n, i) => (
+                            <option key={n} value={i}>
+                              {n}
+                            </option>
+                          ))}
+                        </select>
+                      </span>
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn btn-small btn-danger"
+                        disabled={used}
+                        title={used ? 'Used by movements; change them first' : undefined}
+                        aria-label={
+                          used
+                            ? `Delete ${c.name} (unavailable: used by movements)`
+                            : `Delete ${c.name}`
+                        }
+                        onClick={() => setToDelete(c)}
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="small muted">A category used by movements cannot be deleted.</p>
+      <p role="status" className="small">
+        {msg}
+      </p>
+      {toDelete && (
+        <ConfirmDialog
+          title="Delete category?"
+          message={`"${toDelete.name}" will be deleted.`}
+          confirmLabel="Delete category"
+          onConfirm={() => {
+            dispatch({ type: 'category/delete', id: toDelete.id })
+            setMsg(`Deleted "${toDelete.name}".`)
+          }}
+          onClose={() => setToDelete(null)}
+        />
+      )}
+    </section>
+  )
+}
+
+function CategoryNameInput({
+  category,
+  isTaken,
+  onSave,
+}: {
+  category: Category
+  isTaken: (name: string) => boolean
+  onSave: (name: string) => void
+}) {
+  const [value, setValue] = useState(category.name)
+  const [error, setError] = useState<string>()
+  const errorId = useId()
+
+  function commit() {
+    const name = value.trim()
+    if (name === category.name) return setError(undefined)
+    if (!name) return setError('Enter a name.')
+    if (isTaken(name)) return setError('Name already used.')
+    setError(undefined)
+    onSave(name)
+  }
+
+  return (
+    <div className="field">
+      <input
+        className="input"
+        aria-label={`Name of category ${category.name}`}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? errorId : undefined}
+        value={value}
+        maxLength={60}
+        onChange={(e) => setValue(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') commit()
+          if (e.key === 'Escape') {
+            setValue(category.name)
+            setError(undefined)
+          }
+        }}
+      />
+      {error && (
+        <span id={errorId} className="field-error" role="alert">
+          {error}
+        </span>
+      )}
+    </div>
+  )
+}
