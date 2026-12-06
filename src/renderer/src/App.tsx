@@ -11,9 +11,9 @@ import { I18nProvider, useI18n } from './i18n'
 type Route = { page: 'wallet'; id: string } | { page: 'settings' } | { page: 'home' }
 
 export function App() {
-  const { data, api } = useStore()
+  const { data } = useStore()
   return (
-    <I18nProvider pref={data.settings.language} launch={api.launch}>
+    <I18nProvider lang={data.settings.language}>
       <AppContent />
     </I18nProvider>
   )

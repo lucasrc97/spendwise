@@ -239,51 +239,59 @@ describe('SpendWise UI', () => {
     ).toBeInTheDocument()
   })
 
-  it('switches to Portuguese at once and offers a restart for the calendar', async () => {
+  it('asks to restart when the language changes, then saves it and restarts', async () => {
     const user = userEvent.setup()
     const { api, state } = memoryApi(seeded())
-    api.launch = { language: 'system', locale: 'en-US', systemLanguage: 'en-US' }
+    let relaunched = 0
+    api.relaunch = async () => {
+      relaunched += 1
+    }
+    const { container } = renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    const select = screen.getByRole('combobox', { name: 'Language' })
+    expect(select).toHaveValue('en')
+    expect(screen.queryByRole('option', { name: 'System' })).not.toBeInTheDocument()
+
+    await user.selectOptions(select, 'pt-BR')
+    const dialog = screen.getByRole('dialog', { name: 'Restart required' })
+    expect(dialog).toHaveTextContent('SpendWise needs to restart to change the language.')
+    await expectNoAxeViolations(container)
+
+    await user.click(within(dialog).getByRole('button', { name: 'OK' }))
+    await waitFor(() => expect(relaunched).toBe(1))
+    expect(state.saved?.settings.language).toBe('pt-BR')
+    expect(screen.getByRole('heading', { name: 'Configurações', level: 1 })).toBeInTheDocument()
+    expect(document.documentElement.lang).toBe('pt-BR')
+  })
+
+  it('keeps the language when the restart is cancelled', async () => {
+    const user = userEvent.setup()
+    const { api } = memoryApi(seeded())
     let relaunched = false
     api.relaunch = async () => {
       relaunched = true
     }
-    const { container } = renderApp(api)
+    renderApp(api)
     await user.click(await screen.findByRole('button', { name: 'Settings' }))
-    expect(screen.queryByRole('button', { name: 'Restart now' })).not.toBeInTheDocument()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'pt-BR')
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('en')
+    expect(relaunched).toBe(false)
+  })
 
-    await user.click(screen.getByRole('radio', { name: 'Português (Brasil)' }))
-    expect(screen.getByRole('heading', { name: 'Configurações', level: 1 })).toBeInTheDocument()
-    expect(document.documentElement.lang).toBe('pt-BR')
-    await expectNoAxeViolations(container)
-
-    await user.click(screen.getByRole('button', { name: 'Reiniciar agora' }))
-    expect(state.saved?.settings.language).toBe('pt-BR')
-    expect(relaunched).toBe(true)
-
-    await user.click(screen.getByRole('button', { name: 'Main' }))
-    expect(screen.getByRole('region', { name: 'Totais do período' })).toHaveTextContent(
+  it('formats dates in Portuguese when that language is saved', async () => {
+    const data = seeded()
+    data.settings.language = 'pt-BR'
+    const { api } = memoryApi(data)
+    renderApp(api)
+    expect(await screen.findByRole('region', { name: 'Totais do período' })).toHaveTextContent(
       /Saldo em \d{1,2} de [a-zç]+\.? de \d{4}/,
     )
   })
 
-  it('needs no restart when the language matches the one the app started with', async () => {
-    const user = userEvent.setup()
-    const data = seeded()
-    data.settings.language = 'pt-BR'
-    const { api } = memoryApi(data)
-    api.launch = { language: 'pt-BR', locale: 'pt-BR', systemLanguage: 'en-US' }
-    api.relaunch = async () => undefined
-    renderApp(api)
-    await user.click(await screen.findByRole('button', { name: 'Configurações' }))
-    expect(screen.queryByRole('button', { name: 'Reiniciar agora' })).not.toBeInTheDocument()
-  })
-
-  it('follows a Portuguese system language on first run', async () => {
+  it('starts in English on first run', async () => {
     const { api } = memoryApi()
-    api.launch = { language: 'system', locale: 'pt-BR', systemLanguage: 'pt-BR' }
     renderApp(api)
-    expect(
-      await screen.findByRole('heading', { name: 'Boas-vindas ao SpendWise' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Welcome to SpendWise' })).toBeInTheDocument()
   })
 })

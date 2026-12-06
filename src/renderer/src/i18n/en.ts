@@ -164,13 +164,11 @@ export const en = {
   settings: {
     title: 'Settings',
     language: 'Language',
-    languageSystem: 'System',
-    restartNotice:
-      'Restart SpendWise so the calendar shows dates in the format of the new language.',
-    restartNow: 'Restart now',
-    restarting: 'Restarting…',
-    restartSaveError: 'Your changes could not be saved, so SpendWise did not restart. Try again.',
+    restartTitle: 'Restart required',
+    restartMessage: 'SpendWise needs to restart to change the language.',
+    ok: 'OK',
     restartError: 'Could not restart. Close and open SpendWise again.',
+    restartSaveError: 'Your changes could not be saved, so SpendWise did not restart. Try again.',
     appearance: 'Appearance',
     theme: 'Theme',
     themeSystem: 'System',

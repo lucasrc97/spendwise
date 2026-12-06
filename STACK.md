@@ -7,7 +7,7 @@ movements (income/expense) by category and pie charts per period and across peri
 
 ## Kickoff Decisions
 
-- Preset: desktop app (Electron). UI languages: English and Brazilian Portuguese (added in 0.2.0), chosen in Settings or following the system. Code, comments, docs: English.
+- Preset: desktop app (Electron). UI languages: English (default, also on first run) and Brazilian Portuguese (added in 0.2.0), chosen in a select in Settings; no "System" option. Code, comments, docs: English.
 - UI: light + dark following the system, manual override in Settings; WCAG 2.2 AA; design system in `DESIGN.md`.
 - Data: local JSON file in the Electron `userData` folder; export/import JSON backup. No server, no login.
 - Currency: one app-wide ISO 4217 code chosen in Settings (default BRL); display only, no conversion.
@@ -44,7 +44,8 @@ movements (income/expense) by category and pie charts per period and across peri
 - Categories are global (shared by all wallets) and store a palette slot (0-7), not a hex color.
 - All saved or imported data passes `parseAppData` (in the main process too) before use: shape, unique ids, existing references, no overlapping periods.
 - UI text lives in `src/renderer/src/i18n` (`en.ts` defines the keys; every language implements `Messages`). Components read it with `useI18n()`; never hardcode user-facing text. Native dialogs in the main process use `src/main/messages.ts`.
-- Numbers, dates and the native date picker share one locale: the chosen language (`en` = en-US, `pt-BR`), or with "System" the locale Chromium started with. The main process reads the language before startup and passes it as Chromium's `--lang`, so the picker changes format only after a restart (Settings offers "Restart now").
+- Numbers, dates and the native date picker share one locale: `en` = en-US, `pt-BR` = pt-BR. The main process reads the language before startup and passes it as Chromium's `--lang`, so a language change needs a restart: choosing another language opens a "Restart required" dialog; OK saves and restarts, Cancel keeps the current language.
+- Layout: only `.sidebar` and `.content` scroll (the page never does); both are `position: relative` so screen-reader-only text stays inside them.
 - Amounts allow only the decimals the currency has.
 
 ## Do Not Use

@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { useFocusFirstInvalid } from '../lib/useFocusFirstInvalid'
-import type { Category, LanguagePref, ThemePref } from '@shared/types'
+import type { Category, Language, ThemePref } from '@shared/types'
 import { LANGUAGES } from '@shared/language'
 import { isCurrencyCode, PALETTE_SIZE } from '@shared/validate'
 import { useStore } from '../state/store'
@@ -12,7 +12,7 @@ import { newId } from '../lib/id'
 import { ConfirmDialog } from './Dialog'
 import { Field } from './Field'
 import { Segmented } from './Segmented'
-import { calendarNeedsRestart, useI18n } from '../i18n'
+import { useI18n } from '../i18n'
 import { LANGUAGE_NAMES } from '../i18n/messages'
 
 const OTHER = '__other__'
@@ -107,65 +107,63 @@ export function SettingsView() {
 }
 
 function LanguageSettings() {
-  const { data, dispatch, api, saveNow } = useStore()
+  const { data, api, dispatchAndSave } = useStore()
   const { t } = useI18n()
   const { language } = data.settings
-  const [restart, setRestart] = useState<'idle' | 'busy' | 'saveFailed' | 'failed'>('idle')
-  const needsRestart = Boolean(
-    api.relaunch && api.launch && calendarNeedsRestart(language, api.launch),
-  )
+  const [pending, setPending] = useState<Language | null>(null)
+  const [error, setError] = useState('')
 
-  async function doRestart() {
-    setRestart('busy')
+  async function apply(lang: Language) {
+    setError('')
     try {
-      await saveNow()
+      await dispatchAndSave({ type: 'settings/update', patch: { language: lang } })
     } catch {
-      return setRestart('saveFailed')
+      return setError(t.settings.restartSaveError)
     }
     try {
+      // The native calendar takes its format from the language the app started with.
       await api.relaunch?.()
     } catch {
-      setRestart('failed')
+      setError(t.settings.restartError)
     }
   }
-
-  const restartText = !needsRestart
-    ? ''
-    : restart === 'saveFailed'
-      ? t.settings.restartSaveError
-      : restart === 'failed'
-        ? t.settings.restartError
-        : t.settings.restartNotice
 
   return (
     <section className="card" aria-labelledby="language-title">
       <h2 id="language-title">{t.settings.language}</h2>
-      <Segmented<LanguagePref>
-        legend={t.settings.language}
-        hideLegend
-        value={language}
-        options={[
-          { value: 'system', label: t.settings.languageSystem },
-          ...LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_NAMES[l], lang: l })),
-        ]}
-        onChange={(l) => dispatch({ type: 'settings/update', patch: { language: l } })}
-      />
-      {/* Always in the page, so screen readers announce the notice when it appears. */}
-      <p role="status" className="visually-hidden">
-        {restartText}
-      </p>
-      {needsRestart && (
-        <div className="notice">
-          <p aria-hidden="true">{restartText}</p>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={restart === 'busy'}
-            onClick={doRestart}
+      <Field label={t.settings.language}>
+        {(p) => (
+          <select
+            {...p}
+            className="select"
+            value={pending ?? language}
+            onChange={(e) => {
+              const next = e.target.value as Language
+              // Outside Electron there is nothing to restart, so the change applies at once.
+              if (api.relaunch) setPending(next)
+              else void apply(next)
+            }}
           >
-            {restart === 'busy' ? t.settings.restarting : t.settings.restartNow}
-          </button>
-        </div>
+            {LANGUAGES.map((l) => (
+              <option key={l} value={l} lang={l}>
+                {LANGUAGE_NAMES[l]}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <p role="status" className="small">
+        {error}
+      </p>
+      {pending && (
+        <ConfirmDialog
+          title={t.settings.restartTitle}
+          message={t.settings.restartMessage}
+          confirmLabel={t.settings.ok}
+          tone="primary"
+          onConfirm={() => void apply(pending)}
+          onClose={() => setPending(null)}
+        />
       )}
     </section>
   )

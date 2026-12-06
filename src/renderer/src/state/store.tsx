@@ -11,8 +11,6 @@ import {
 } from 'react'
 import type { AppData, SpendwiseApi } from '@shared/types'
 import { parseAppData } from '@shared/validate'
-import { resolveLanguage } from '@shared/language'
-import { systemLanguageOf } from '../i18n'
 import { initialData, reducer, type Action } from './reducer'
 
 export type LoadStatus = 'loading' | 'ready' | 'error'
@@ -27,6 +25,8 @@ interface StoreValue {
   recoveredFile?: string
   dismissRecovered: () => void
   saveNow: () => Promise<void>
+  /** Applies a change and writes it to disk at once (before a restart, for example). */
+  dispatchAndSave: (action: Action) => Promise<void>
   retryLoad: () => void
   api: SpendwiseApi
 }
@@ -70,9 +70,7 @@ export function StoreProvider({
   api?: SpendwiseApi
 }) {
   const api = apiProp ?? window.spendwise ?? browserApi
-  const [data, rawDispatch] = useReducer(reducer, undefined, () =>
-    initialData(resolveLanguage('system', systemLanguageOf(api.launch))),
-  )
+  const [data, rawDispatch] = useReducer(reducer, undefined, () => initialData())
   const [loadStatus, setLoadStatus] = useState<LoadStatus>('loading')
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle')
   const [recoveredFile, setRecoveredFile] = useState<string>()
@@ -133,6 +131,16 @@ export function StoreProvider({
     }
   }, [api])
 
+  const dispatchAndSave = useCallback(
+    (action: Action) => {
+      // The next state is computed here, so the save does not wait for React to render.
+      latest.current = reducer(latest.current, action)
+      dispatch(action)
+      return saveNow()
+    },
+    [dispatch, saveNow],
+  )
+
   useEffect(() => {
     if (loadStatus !== 'ready' || version.current === savedVersion.current) return
     setSaveStatus('saving')
@@ -173,6 +181,7 @@ export function StoreProvider({
       recoveredFile,
       dismissRecovered,
       saveNow,
+      dispatchAndSave,
       retryLoad,
       api,
     }),
@@ -184,6 +193,7 @@ export function StoreProvider({
       recoveredFile,
       dismissRecovered,
       saveNow,
+      dispatchAndSave,
       retryLoad,
       api,
     ],

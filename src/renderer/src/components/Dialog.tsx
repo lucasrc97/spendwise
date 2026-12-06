@@ -52,11 +52,20 @@ interface ConfirmProps {
   title: string
   message: ReactNode
   confirmLabel: string
+  /** Destructive actions (the default) use the danger style; others the primary one. */
+  tone?: 'danger' | 'primary'
   onConfirm: () => void
   onClose: () => void
 }
 
-export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onClose }: ConfirmProps) {
+export function ConfirmDialog({
+  title,
+  message,
+  confirmLabel,
+  tone = 'danger',
+  onConfirm,
+  onClose,
+}: ConfirmProps) {
   const { t } = useI18n()
   return (
     <Dialog title={title} onClose={onClose}>
@@ -67,7 +76,7 @@ export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onClose
         </button>
         <button
           type="button"
-          className="btn btn-danger"
+          className={`btn ${tone === 'danger' ? 'btn-danger' : 'btn-primary'}`}
           onClick={() => {
             onConfirm()
             onClose()

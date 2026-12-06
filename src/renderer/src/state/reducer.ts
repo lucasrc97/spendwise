@@ -7,6 +7,7 @@ import type {
   Transaction,
   Wallet,
 } from '@shared/types'
+import { DEFAULT_LANGUAGE } from '@shared/language'
 import { PALETTE_SIZE } from '@shared/validate'
 import { newId } from '../lib/id'
 import { MESSAGES } from '../i18n/messages'
@@ -15,7 +16,7 @@ import { MESSAGES } from '../i18n/messages'
 export function initialData(lang: Language = 'en'): AppData {
   return {
     version: 1,
-    settings: { currency: 'BRL', theme: 'system', language: 'system' },
+    settings: { currency: 'BRL', theme: 'system', language: DEFAULT_LANGUAGE },
     categories: MESSAGES[lang].defaultCategories.map((name, i) => ({
       id: newId(),
       name,

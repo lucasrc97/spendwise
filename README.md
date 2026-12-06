@@ -12,7 +12,7 @@ A desktop app to track money in wallets, split into periods you define, with inc
 - Period totals: income, expenses, period result and the balance on the closing date.
 - Pie chart of a period by category, with a table of amounts.
 - Comparison of periods side by side, with a pie per period and a table by category.
-- English and Brazilian Portuguese, following the system or set manually; dates, numbers and the calendar follow the chosen language.
+- English (default) and Brazilian Portuguese, chosen in Settings; dates, numbers and the calendar follow the chosen language.
 - Light and dark theme, following the system or set manually.
 - JSON export and import of all data.
 - Data stored locally in a JSON file in the app's user-data folder; no account, no server.
