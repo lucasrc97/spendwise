@@ -113,9 +113,12 @@ Only hover/focus color transitions (120ms ease-out); disabled when `prefers-redu
 
 ## Voice & Content Strategy
 
-English, sentence case. Terms: **Wallet**, **Period** (with open and close dates),
-**Movement** (an income or expense entry), **Category**. Buttons start with a verb
-("Add movement", "Save", "Delete wallet").
+English and Brazilian Portuguese, sentence case. Terms: **Wallet** / **Carteira**,
+**Period** / **Período** (with open and close dates), **Movement** / **Movimentação**
+(an income or expense entry), **Income** / **Entrada**, **Expense** / **Saída**,
+**Category** / **Categoria**. Buttons start with a verb ("Add movement" / "Adicionar
+movimentação", "Save" / "Salvar", "Delete wallet" / "Excluir carteira"). Language names
+are shown in their own language ("English", "Português (Brasil)").
 
 ## Components
 
@@ -173,6 +176,10 @@ components:
   empty-state:
     textColor: '{colors.light.on-surface-muted}'
     padding: 24px
+  notice:
+    textColor: '{colors.light.on-surface}'
+    rounded: '{rounded.md}'
+    padding: 8px 16px
 ```
 
 ## Do's and Don'ts
