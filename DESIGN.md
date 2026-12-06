@@ -27,6 +27,7 @@ colors:
     on-primary: '#0F172A'
     income: '#4ADE80'
     expense: '#F87171'
+    error: '#F87171'
   error: '#B91C1C'
   success: '#15803D'
   warning: '#B45309'
@@ -118,7 +119,8 @@ English and Brazilian Portuguese, sentence case. Terms: **Wallet** / **Carteira*
 (an income or expense entry), **Income** / **Entrada**, **Expense** / **Saída**,
 **Category** / **Categoria**. Buttons start with a verb ("Add movement" / "Adicionar
 movimentação", "Save" / "Salvar", "Delete wallet" / "Excluir carteira"). Language names
-are shown in their own language ("English", "Português (Brasil)").
+are shown in their own language ("English", "Português (Brasil)"). One exception to the
+verb rule, by the owner's request: the "Restart required" dialog confirms with **OK**.
 
 ## Components
 
@@ -176,11 +178,6 @@ components:
   empty-state:
     textColor: '{colors.light.on-surface-muted}'
     padding: 24px
-  notice:
-    textColor: '{colors.light.on-surface}'
-    borderColor: '{colors.light.primary}'
-    rounded: '{rounded.md}'
-    padding: 8px 16px
 ```
 
 ## Do's and Don'ts

@@ -1,14 +1,14 @@
 import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron'
 import { join } from 'node:path'
 import { parseAppData } from '@shared/validate'
-import { chromiumLang, isLanguagePref, resolveLanguage } from '@shared/language'
-import type { LanguagePref, LaunchInfo } from '@shared/types'
+import { chromiumLang, isLanguage } from '@shared/language'
+import type { Language } from '@shared/types'
 import { mainMessages } from './messages'
 import {
   createStore,
   dataFilePath,
   readJsonFile,
-  readLanguagePrefSync,
+  readLanguageSync,
   writeJsonAtomic,
 } from './storage'
 
@@ -19,18 +19,16 @@ const FLUSH_TIMEOUT_MS = 3000
 
 // Chromium's language must be set before the app is ready; it gives the native date
 // picker its format, so a new language setting takes effect for the picker on restart.
-const launchLanguage: LanguagePref = readLanguagePrefSync(dataFilePath(app.getPath('userData')))
-const launchLang = chromiumLang(launchLanguage)
-if (launchLang) app.commandLine.appendSwitch('lang', launchLang)
+const launchLanguage: Language = readLanguageSync(dataFilePath(app.getPath('userData')))
+app.commandLine.appendSwitch('lang', chromiumLang(launchLanguage))
 
-/** Set by "Restart now"; cleared if the user keeps the window open instead. */
+/** Set by OK in the "Restart required" dialog; cleared if the user keeps the window open. */
 let relaunchRequested = false
 
 /** The language setting as last saved, for the dialogs shown here. */
-let currentLanguage: LanguagePref = launchLanguage
+let currentLanguage: Language = launchLanguage
 
-const systemLanguage = () => app.getPreferredSystemLanguages()[0] || app.getLocale()
-const text = () => mainMessages(resolveLanguage(currentLanguage, systemLanguage()))
+const text = () => mainMessages(currentLanguage)
 
 /**
  * Before the window closes, asks the page to save pending changes. If saving fails
@@ -119,15 +117,6 @@ function isFromMainWindow(event: Electron.IpcMainInvokeEvent): boolean {
 }
 
 function registerIpc(): void {
-  ipcMain.on('app:launch', (event) => {
-    const info: LaunchInfo = {
-      language: launchLanguage,
-      locale: app.getLocale(),
-      systemLanguage: systemLanguage(),
-    }
-    event.returnValue = info
-  })
-
   ipcMain.handle('app:relaunch', (event) => {
     if (!isFromMainWindow(event)) throw new Error('Unauthorized sender')
     // Quitting closes the window, which saves pending changes first (guardClose). The
@@ -145,7 +134,7 @@ function registerIpc(): void {
     if (!isFromMainWindow(event)) throw new Error('Unauthorized sender')
     await store.save(data)
     const language = (data as { settings?: { language?: unknown } }).settings?.language
-    if (isLanguagePref(language)) currentLanguage = language
+    if (isLanguage(language)) currentLanguage = language
   })
 
   ipcMain.handle('data:export', async (event, input: unknown) => {

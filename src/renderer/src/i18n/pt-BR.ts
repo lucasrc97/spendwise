@@ -174,14 +174,13 @@ export const ptBR: Messages = {
   settings: {
     title: 'Configurações',
     language: 'Idioma',
-    languageSystem: 'Sistema',
-    restartNotice:
-      'Reinicie o SpendWise para o calendário mostrar as datas no formato do novo idioma.',
-    restartNow: 'Reiniciar agora',
-    restarting: 'Reiniciando…',
-    restartSaveError:
-      'Não foi possível salvar suas alterações, então o SpendWise não reiniciou. Tente de novo.',
+    restartTitle: 'É preciso reiniciar',
+    restartMessage: 'O SpendWise precisa reiniciar para trocar o idioma.',
+    ok: 'OK',
     restartError: 'Não foi possível reiniciar. Feche e abra o SpendWise de novo.',
+    restartSaveError:
+      'Não foi possível salvar o idioma, então o SpendWise não reiniciou. Tente de novo.',
+    restarting: 'Reiniciando…',
     appearance: 'Aparência',
     theme: 'Tema',
     themeSystem: 'Sistema',

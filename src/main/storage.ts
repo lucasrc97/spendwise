@@ -1,8 +1,8 @@
 import { promises as fs, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { parseAppData } from '@shared/validate'
-import { isLanguagePref } from '@shared/language'
-import type { AppData, LanguagePref, LoadResult } from '@shared/types'
+import { DEFAULT_LANGUAGE, isLanguage } from '@shared/language'
+import type { AppData, Language, LoadResult } from '@shared/types'
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024
 const RENAME_RETRIES = 5
@@ -18,16 +18,16 @@ export async function readJsonFile(path: string): Promise<unknown> {
 
 /**
  * Reads only the language setting, synchronously, before the app is ready: Chromium's
- * language must be set before then. Anything unreadable means the system language.
+ * language must be set before then. Anything unreadable means the default language.
  */
-export function readLanguagePrefSync(path: string): LanguagePref {
+export function readLanguageSync(path: string): Language {
   try {
-    if (statSync(path).size > MAX_FILE_BYTES) return 'system'
+    if (statSync(path).size > MAX_FILE_BYTES) return DEFAULT_LANGUAGE
     const raw: unknown = JSON.parse(readFileSync(path, 'utf8'))
     const settings = (raw as { settings?: { language?: unknown } } | null)?.settings
-    return isLanguagePref(settings?.language) ? settings.language : 'system'
+    return isLanguage(settings?.language) ? settings.language : DEFAULT_LANGUAGE
   } catch {
-    return 'system'
+    return DEFAULT_LANGUAGE
   }
 }
 

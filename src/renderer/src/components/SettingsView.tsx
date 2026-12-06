@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { useFocusFirstInvalid } from '../lib/useFocusFirstInvalid'
-import type { Category, LanguagePref, ThemePref } from '@shared/types'
+import type { Category, Language, ThemePref } from '@shared/types'
 import { LANGUAGES } from '@shared/language'
 import { isCurrencyCode, PALETTE_SIZE } from '@shared/validate'
 import { useStore } from '../state/store'
@@ -12,7 +12,7 @@ import { newId } from '../lib/id'
 import { ConfirmDialog } from './Dialog'
 import { Field } from './Field'
 import { Segmented } from './Segmented'
-import { calendarNeedsRestart, useI18n } from '../i18n'
+import { useI18n } from '../i18n'
 import { LANGUAGE_NAMES } from '../i18n/messages'
 
 const OTHER = '__other__'
@@ -107,65 +107,118 @@ export function SettingsView() {
 }
 
 function LanguageSettings() {
-  const { data, dispatch, api, saveNow } = useStore()
+  const { data, api, saveThenApply } = useStore()
   const { t } = useI18n()
   const { language } = data.settings
-  const [restart, setRestart] = useState<'idle' | 'busy' | 'saveFailed' | 'failed'>('idle')
-  const needsRestart = Boolean(
-    api.relaunch && api.launch && calendarNeedsRestart(language, api.launch),
-  )
+  const [draft, setDraft] = useState(language)
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  // Refs, because focus and change events can arrive before React re-renders.
+  const askingRef = useRef(false)
+  const busyRef = useRef(false)
+  // On Windows, arrow keys and typing on a closed select change it at once; those
+  // changes only move the choice, and Enter or leaving the field confirms it.
+  const fromKeyboard = useRef(false)
 
-  async function doRestart() {
-    setRestart('busy')
-    try {
-      await saveNow()
-    } catch {
-      return setRestart('saveFailed')
-    }
-    try {
-      await api.relaunch?.()
-    } catch {
-      setRestart('failed')
-    }
+  function confirm(next: Language) {
+    if (next === language || askingRef.current || busyRef.current) return
+    // Outside Electron there is nothing to restart, so the change applies at once.
+    if (!api.relaunch) return void apply(next)
+    askingRef.current = true
+    setAsking(true)
   }
 
-  const restartText = !needsRestart
-    ? ''
-    : restart === 'saveFailed'
-      ? t.settings.restartSaveError
-      : restart === 'failed'
-        ? t.settings.restartError
-        : t.settings.restartNotice
+  function closeDialog() {
+    askingRef.current = false
+    setAsking(false)
+    if (!busyRef.current) setDraft(language)
+  }
+
+  async function apply(lang: Language) {
+    busyRef.current = true
+    setBusy(true)
+    setError('')
+    const setLanguage = (l: Language) =>
+      saveThenApply({ type: 'settings/update', patch: { language: l } })
+    const fail = (message: string) => {
+      busyRef.current = false
+      setBusy(false)
+      setDraft(language)
+      setError(message)
+    }
+    try {
+      await setLanguage(lang)
+    } catch {
+      return fail(api.relaunch ? t.settings.restartSaveError : t.app.saveError)
+    }
+    if (!api.relaunch) {
+      busyRef.current = false
+      return setBusy(false)
+    }
+    try {
+      // The native calendar takes its format from the language the app started with.
+      await api.relaunch()
+    } catch {
+      // Without a restart the calendar keeps the old format, so the old language returns.
+      await setLanguage(language).catch(() => undefined)
+      fail(t.settings.restartError)
+    }
+  }
 
   return (
     <section className="card" aria-labelledby="language-title">
       <h2 id="language-title">{t.settings.language}</h2>
-      <Segmented<LanguagePref>
-        legend={t.settings.language}
-        hideLegend
-        value={language}
-        options={[
-          { value: 'system', label: t.settings.languageSystem },
-          ...LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_NAMES[l], lang: l })),
-        ]}
-        onChange={(l) => dispatch({ type: 'settings/update', patch: { language: l } })}
-      />
-      {/* Always in the page, so screen readers announce the notice when it appears. */}
-      <p role="status" className="visually-hidden">
-        {restartText}
-      </p>
-      {needsRestart && (
-        <div className="notice">
-          <p aria-hidden="true">{restartText}</p>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={restart === 'busy'}
-            onClick={doRestart}
+      <Field label={t.settings.language}>
+        {(p) => (
+          <select
+            {...p}
+            className="select"
+            value={draft}
+            disabled={busy}
+            onPointerDown={() => {
+              fromKeyboard.current = false
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                confirm(draft)
+              } else if (e.key !== 'Tab' && e.key !== 'Shift') {
+                fromKeyboard.current = true
+              }
+            }}
+            onChange={(e) => {
+              const next = e.target.value as Language
+              setDraft(next)
+              if (!fromKeyboard.current) confirm(next)
+            }}
+            onBlur={() => confirm(draft)}
           >
-            {restart === 'busy' ? t.settings.restarting : t.settings.restartNow}
-          </button>
-        </div>
+            {LANGUAGES.map((l) => (
+              <option key={l} value={l} lang={l}>
+                {LANGUAGE_NAMES[l]}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <p role="status" className={busy ? 'small' : 'visually-hidden'}>
+        {busy ? t.settings.restarting : ''}
+      </p>
+      {error && (
+        <p role="alert" className="field-error">
+          {error}
+        </p>
+      )}
+      {asking && (
+        <ConfirmDialog
+          title={t.settings.restartTitle}
+          message={t.settings.restartMessage}
+          confirmLabel={t.settings.ok}
+          tone="primary"
+          onConfirm={() => void apply(draft)}
+          onClose={closeDialog}
+        />
       )}
     </section>
   )

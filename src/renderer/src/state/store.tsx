@@ -11,8 +11,6 @@ import {
 } from 'react'
 import type { AppData, SpendwiseApi } from '@shared/types'
 import { parseAppData } from '@shared/validate'
-import { resolveLanguage } from '@shared/language'
-import { systemLanguageOf } from '../i18n'
 import { initialData, reducer, type Action } from './reducer'
 
 export type LoadStatus = 'loading' | 'ready' | 'error'
@@ -27,6 +25,11 @@ interface StoreValue {
   recoveredFile?: string
   dismissRecovered: () => void
   saveNow: () => Promise<void>
+  /**
+   * Writes the data with this change to disk first and applies it only if that worked,
+   * so a failed save leaves everything as it was (used before a restart).
+   */
+  saveThenApply: (action: Action) => Promise<void>
   retryLoad: () => void
   api: SpendwiseApi
 }
@@ -70,9 +73,7 @@ export function StoreProvider({
   api?: SpendwiseApi
 }) {
   const api = apiProp ?? window.spendwise ?? browserApi
-  const [data, rawDispatch] = useReducer(reducer, undefined, () =>
-    initialData(resolveLanguage('system', systemLanguageOf(api.launch))),
-  )
+  const [data, rawDispatch] = useReducer(reducer, undefined, () => initialData())
   const [loadStatus, setLoadStatus] = useState<LoadStatus>('loading')
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle')
   const [recoveredFile, setRecoveredFile] = useState<string>()
@@ -133,6 +134,20 @@ export function StoreProvider({
     }
   }, [api])
 
+  const saveThenApply = useCallback(
+    async (action: Action) => {
+      const next = reducer(latest.current, action)
+      await api.save(next)
+      // The same object is applied, so memory and disk cannot differ.
+      version.current += 1
+      savedVersion.current = version.current
+      latest.current = next
+      rawDispatch({ type: 'replace', data: next })
+      setSaveStatus('saved')
+    },
+    [api],
+  )
+
   useEffect(() => {
     if (loadStatus !== 'ready' || version.current === savedVersion.current) return
     setSaveStatus('saving')
@@ -173,6 +188,7 @@ export function StoreProvider({
       recoveredFile,
       dismissRecovered,
       saveNow,
+      saveThenApply,
       retryLoad,
       api,
     }),
@@ -184,6 +200,7 @@ export function StoreProvider({
       recoveredFile,
       dismissRecovered,
       saveNow,
+      saveThenApply,
       retryLoad,
       api,
     ],

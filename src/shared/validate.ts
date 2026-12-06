@@ -1,5 +1,5 @@
 import type { AppData, Category, Period, Transaction, Wallet } from './types'
-import { isLanguagePref } from './language'
+import { DEFAULT_LANGUAGE, isLanguage } from './language'
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const CURRENCY_RE = /^[A-Z]{3}$/
@@ -111,8 +111,8 @@ export function parseAppData(v: unknown): AppData | null {
   const s = v.settings
   if (!isCurrencyCode(s.currency)) return null
   if (s.theme !== 'system' && s.theme !== 'light' && s.theme !== 'dark') return null
-  // Added after the first release: a missing or unknown value means the system language.
-  const language = isLanguagePref(s.language) ? s.language : 'system'
+  // Added in 0.2.0: a missing or unknown value (such as an old 'system') means English.
+  const language = isLanguage(s.language) ? s.language : DEFAULT_LANGUAGE
   const lists = [v.categories, v.wallets, v.periods, v.transactions]
   if (!lists.every(Array.isArray)) return null
   const categories = v.categories as unknown[]
