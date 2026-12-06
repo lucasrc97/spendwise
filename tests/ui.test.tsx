@@ -294,4 +294,34 @@ describe('SpendWise UI', () => {
     renderApp(api)
     expect(await screen.findByRole('heading', { name: 'Welcome to SpendWise' })).toBeInTheDocument()
   })
+
+  it('keeps the old language when saving or restarting fails', async () => {
+    const user = userEvent.setup()
+    const { api, state } = memoryApi(seeded())
+    let failSave = true
+    const save = api.save
+    api.save = async (d) => {
+      if (failSave) throw new Error('disk')
+      return save(d)
+    }
+    api.relaunch = async () => {
+      throw new Error('no restart')
+    }
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    const choose = async () => {
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'pt-BR')
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'OK' }))
+    }
+
+    await choose()
+    expect(await screen.findByRole('alert')).toHaveTextContent('did not restart')
+    expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('en')
+
+    failSave = false
+    await choose()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not restart')
+    expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('en')
+    expect(state.saved?.settings.language).toBe('en')
+  })
 })

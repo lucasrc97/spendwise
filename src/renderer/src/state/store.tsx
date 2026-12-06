@@ -25,8 +25,11 @@ interface StoreValue {
   recoveredFile?: string
   dismissRecovered: () => void
   saveNow: () => Promise<void>
-  /** Applies a change and writes it to disk at once (before a restart, for example). */
-  dispatchAndSave: (action: Action) => Promise<void>
+  /**
+   * Writes the data with this change to disk first and applies it only if that worked,
+   * so a failed save leaves everything as it was (used before a restart).
+   */
+  saveThenApply: (action: Action) => Promise<void>
   retryLoad: () => void
   api: SpendwiseApi
 }
@@ -131,14 +134,18 @@ export function StoreProvider({
     }
   }, [api])
 
-  const dispatchAndSave = useCallback(
-    (action: Action) => {
-      // The next state is computed here, so the save does not wait for React to render.
-      latest.current = reducer(latest.current, action)
-      dispatch(action)
-      return saveNow()
+  const saveThenApply = useCallback(
+    async (action: Action) => {
+      const next = reducer(latest.current, action)
+      await api.save(next)
+      // The same object is applied, so memory and disk cannot differ.
+      version.current += 1
+      savedVersion.current = version.current
+      latest.current = next
+      rawDispatch({ type: 'replace', data: next })
+      setSaveStatus('saved')
     },
-    [dispatch, saveNow],
+    [api],
   )
 
   useEffect(() => {
@@ -181,7 +188,7 @@ export function StoreProvider({
       recoveredFile,
       dismissRecovered,
       saveNow,
-      dispatchAndSave,
+      saveThenApply,
       retryLoad,
       api,
     }),
@@ -193,7 +200,7 @@ export function StoreProvider({
       recoveredFile,
       dismissRecovered,
       saveNow,
-      dispatchAndSave,
+      saveThenApply,
       retryLoad,
       api,
     ],

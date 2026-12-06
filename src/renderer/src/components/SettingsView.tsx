@@ -107,7 +107,7 @@ export function SettingsView() {
 }
 
 function LanguageSettings() {
-  const { data, api, dispatchAndSave } = useStore()
+  const { data, api, saveThenApply } = useStore()
   const { t } = useI18n()
   const { language } = data.settings
   const [pending, setPending] = useState<Language | null>(null)
@@ -115,15 +115,20 @@ function LanguageSettings() {
 
   async function apply(lang: Language) {
     setError('')
+    const setLanguage = (l: Language) =>
+      saveThenApply({ type: 'settings/update', patch: { language: l } })
     try {
-      await dispatchAndSave({ type: 'settings/update', patch: { language: lang } })
+      await setLanguage(lang)
     } catch {
-      return setError(t.settings.restartSaveError)
+      return setError(api.relaunch ? t.settings.restartSaveError : t.app.saveError)
     }
+    if (!api.relaunch) return
     try {
       // The native calendar takes its format from the language the app started with.
-      await api.relaunch?.()
+      await api.relaunch()
     } catch {
+      // Without a restart the calendar keeps the old format, so the old language returns.
+      await setLanguage(language).catch(() => undefined)
       setError(t.settings.restartError)
     }
   }
@@ -152,9 +157,11 @@ function LanguageSettings() {
           </select>
         )}
       </Field>
-      <p role="status" className="small">
-        {error}
-      </p>
+      {error && (
+        <p role="alert" className="field-error">
+          {error}
+        </p>
+      )}
       {pending && (
         <ConfirmDialog
           title={t.settings.restartTitle}

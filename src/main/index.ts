@@ -22,7 +22,7 @@ const FLUSH_TIMEOUT_MS = 3000
 const launchLanguage: Language = readLanguageSync(dataFilePath(app.getPath('userData')))
 app.commandLine.appendSwitch('lang', chromiumLang(launchLanguage))
 
-/** Set by "Restart now"; cleared if the user keeps the window open instead. */
+/** Set by OK in the "Restart required" dialog; cleared if the user keeps the window open. */
 let relaunchRequested = false
 
 /** The language setting as last saved, for the dialogs shown here. */
