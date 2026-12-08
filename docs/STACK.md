@@ -41,7 +41,7 @@ movements (income/expense) by category and pie charts per period and across peri
 
 - `src/main`: Electron main process and file storage. `src/preload`: the `window.spendwise` bridge. `src/shared`: types and data validation used by both sides. `src/renderer/src`: React app (`lib` = pure logic, `state` = reducer + store, `components` = UI).
 - Amounts are integer cents. Dates are `YYYY-MM-DD` strings without time zone.
-- Movements belong to a wallet and are matched to periods by date; periods in one wallet cannot overlap.
+- Movements belong to a wallet and are matched to periods by date; periods in one wallet cannot overlap. The movement form only accepts a date inside the period it was opened from (for installments, the first one), so a new or edited movement never vanishes from the table.
 - Categories are global (shared by all wallets) and store a palette slot (0-7), not a hex color.
 - Starter categories carry a `key` (`src/shared/categories.ts`); the reducer renames them to the current language on load, import and language change (`localizeCategories`), and drops the key when the user renames one. Files from before 0.3.0 get keys from names that match a starter name in any language.
 - Saved movements live in `savedExpenses` (optional in files before 0.3.0); their `categoryId`, `amount` and `installments` are optional and left out when not set. A category used by a movement or a saved movement cannot be deleted.
