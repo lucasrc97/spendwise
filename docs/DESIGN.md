@@ -136,7 +136,9 @@ English and Brazilian Portuguese, sentence case. Terms: **Wallet** / **Carteira*
 "12×"), **Repeat every month** / **Repetir todo mês**, **Pending** / **Pendências**, **Due** /
 **Marcada para**, **Overdue** / **Atrasada**, **Stop charge** / **Parar cobrança** (not "Cancel",
 so it is not confused with the dialog's Cancel button), **Pay off** / **Quitar**, **Description** / **Descrição** (of a category), **Custom…** /
-**Personalizada…** (color), **Move and delete** / **Mover e excluir**. Buttons start with a verb ("Add movement" / "Adicionar
+**Personalizada…** (color), **Move and delete** / **Mover e excluir**, **Import OFX** / **Importar OFX**, **Import bank
+statement** / **Importar extrato**, **No category** / **Sem categoria** (shown with a gray swatch).
+Buttons start with a verb ("Add movement" / "Adicionar
 movimentação", "Save" / "Salvar", "Delete wallet" / "Excluir carteira"). Language names
 are shown in their own language ("English", "Português (Brasil)"). One exception to the
 verb rule, by the owner's request: the "Restart required" dialog confirms with **OK**.
