@@ -1,6 +1,17 @@
-import type { FlowType } from '@shared/types'
+import type { CategoryKey, FlowType } from '@shared/types'
 
 const flowName = (flow: FlowType) => (flow === 'out' ? 'Expenses' : 'Income')
+
+/** Names of the starter categories, shown in the current language until renamed. */
+const categoryNames: Record<CategoryKey, string> = {
+  food: 'Food',
+  bills: 'Bills',
+  expenses: 'Expenses',
+  transport: 'Transport',
+  leisure: 'Leisure',
+  salary: 'Salary',
+  other: 'Other',
+}
 
 /** English UI text. Every other language must provide the same keys (see Messages). */
 export const en = {
@@ -19,7 +30,7 @@ export const en = {
     income: 'Income',
     expenses: 'Expenses',
   },
-  defaultCategories: ['Food', 'Bills', 'Expenses', 'Transport', 'Leisure', 'Salary', 'Other'],
+  categoryNames,
   colorNames: ['Blue', 'Orange', 'Aqua', 'Yellow', 'Magenta', 'Green', 'Violet', 'Red'],
 
   app: {

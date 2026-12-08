@@ -367,6 +367,8 @@ function CategoryManager() {
                   <tr key={c.id}>
                     <td>
                       <CategoryNameInput
+                        // A new name from outside (language, import) resets the field.
+                        key={c.name}
                         category={c}
                         isTaken={(n) => nameTaken(n, c.id)}
                         onSave={(name) =>

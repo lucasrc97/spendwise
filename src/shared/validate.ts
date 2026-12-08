@@ -1,5 +1,6 @@
 import type { AppData, Category, Period, Transaction, Wallet } from './types'
 import { DEFAULT_LANGUAGE, isLanguage } from './language'
+import { isCategoryKey } from './categories'
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const CURRENCY_RE = /^[A-Z]{3}$/
@@ -132,7 +133,10 @@ export function parseAppData(v: unknown): AppData | null {
   return {
     version: 1,
     settings: { currency: s.currency, theme: s.theme, language },
-    categories: categories.map(({ id, name, color }) => ({ id, name, color })),
+    // An unknown key (from a newer version) is dropped; the stored name is kept.
+    categories: categories.map(({ id, name, color, key }) =>
+      isCategoryKey(key) ? { id, name, color, key } : { id, name, color },
+    ),
     wallets: wallets.map(({ id, name, createdAt }) => ({ id, name, createdAt })),
     periods: periods.map(({ id, walletId, name, start, end }) => ({
       id,

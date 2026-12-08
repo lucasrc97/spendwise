@@ -342,3 +342,23 @@ describe('SpendWise UI', () => {
     expect(state.saved?.settings.language).toBe('en')
   })
 })
+
+describe('Category names', () => {
+  it('shows the starter categories in Portuguese, even from a file saved in English', async () => {
+    const user = userEvent.setup()
+    const data = seeded()
+    data.settings.language = 'pt-BR'
+    // As saved before 0.3.0: English names, no keys.
+    data.categories = data.categories.map(({ id, name, color }) => ({ id, name, color }))
+    data.categories.push({ id: 'mine', name: 'Academia', color: 3 })
+    const { api } = memoryApi(data)
+    renderApp(api)
+    expect(await screen.findByRole('cell', { name: /Alimentação/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Configurações' }))
+    expect(screen.getByRole('textbox', { name: 'Nome da categoria Alimentação' })).toHaveValue(
+      'Alimentação',
+    )
+    expect(screen.getByRole('textbox', { name: 'Nome da categoria Salário' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Nome da categoria Academia' })).toBeInTheDocument()
+  })
+})

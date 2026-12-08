@@ -9,7 +9,9 @@ import type {
 } from '@shared/types'
 import { DEFAULT_LANGUAGE } from '@shared/language'
 import { PALETTE_SIZE } from '@shared/validate'
+import { CATEGORY_KEYS } from '@shared/categories'
 import { newId } from '../lib/id'
+import { localizeCategories } from '../lib/categories'
 import { MESSAGES } from '../i18n/messages'
 
 /** First-run data; the starter categories are named in the given language. */
@@ -17,10 +19,11 @@ export function initialData(lang: Language = 'en'): AppData {
   return {
     version: 1,
     settings: { currency: 'BRL', theme: 'system', language: DEFAULT_LANGUAGE },
-    categories: MESSAGES[lang].defaultCategories.map((name, i) => ({
+    categories: CATEGORY_KEYS.map((key, i) => ({
       id: newId(),
-      name,
+      name: MESSAGES[lang].categoryNames[key],
       color: i % PALETTE_SIZE,
+      key,
     })),
     wallets: [],
     periods: [],
@@ -51,16 +54,29 @@ export function isCategoryUsed(data: AppData, id: string): boolean {
   return data.transactions.some((t) => t.categoryId === id)
 }
 
+/** Category names follow the language the data is shown in. */
+const localized = (data: AppData): AppData => ({
+  ...data,
+  categories: localizeCategories(data.categories, data.settings.language),
+})
+
 export function reducer(state: AppData, action: Action): AppData {
   switch (action.type) {
     case 'replace':
-      return action.data
-    case 'settings/update':
-      return { ...state, settings: { ...state.settings, ...action.patch } }
+      return localized(action.data)
+    case 'settings/update': {
+      const next = { ...state, settings: { ...state.settings, ...action.patch } }
+      return action.patch.language ? localized(next) : next
+    }
     case 'category/add':
       return { ...state, categories: [...state.categories, action.category] }
-    case 'category/update':
-      return { ...state, categories: replaceById(state.categories, action.category) }
+    case 'category/update': {
+      // A renamed starter category keeps the user's name in every language.
+      const old = state.categories.find((c) => c.id === action.category.id)
+      const { key, ...rest } = action.category
+      const category = key && old && old.name !== action.category.name ? rest : action.category
+      return { ...state, categories: replaceById(state.categories, category) }
+    }
     case 'category/delete':
       // A category still referenced by a movement is kept, so no movement loses its category.
       if (isCategoryUsed(state, action.id)) return state

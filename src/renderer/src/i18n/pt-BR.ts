@@ -21,15 +21,15 @@ export const ptBR: Messages = {
     income: 'Entradas',
     expenses: 'Saídas',
   },
-  defaultCategories: [
-    'Alimentação',
-    'Contas',
-    'Despesas',
-    'Transporte',
-    'Lazer',
-    'Salário',
-    'Outros',
-  ],
+  categoryNames: {
+    food: 'Alimentação',
+    bills: 'Contas',
+    expenses: 'Despesas',
+    transport: 'Transporte',
+    leisure: 'Lazer',
+    salary: 'Salário',
+    other: 'Outros',
+  },
   colorNames: ['Azul', 'Laranja', 'Ciano', 'Amarelo', 'Magenta', 'Verde', 'Violeta', 'Vermelho'],
 
   app: {

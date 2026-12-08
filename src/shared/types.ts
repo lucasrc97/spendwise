@@ -6,9 +6,15 @@ export type Language = 'en' | 'pt-BR'
 /** ISO date, `YYYY-MM-DD`, with no time zone. */
 export type IsoDate = string
 
+/** Starter categories; their names follow the UI language until the user renames them. */
+export type CategoryKey =
+  'food' | 'bills' | 'expenses' | 'transport' | 'leisure' | 'salary' | 'other'
+
 export interface Category {
   id: string
   name: string
+  /** Set on starter categories the user has not renamed. */
+  key?: CategoryKey
   /** Index into the categorical palette (0-7); the hex differs per theme. */
   color: number
 }
