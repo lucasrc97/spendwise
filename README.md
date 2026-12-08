@@ -7,7 +7,8 @@ A desktop app to track money in wallets, split into periods you define, with inc
 - Wallets to keep separate pots of money apart.
 - Periods with an opening and closing date you choose (for example one month); periods in a wallet cannot overlap.
 - Movements with name, description, category, income or expense, amount and date.
-- Saved movements: tick "Save for next time", and typing that name later fills in the rest.
+- Installments: split a total into monthly movements ("Laptop (1/3)"…), each one editable on its own, for example to pay early.
+- Saved movements: tick "Save for next time", and typing that name later fills in the rest; edit them in Settings, leaving any field but the name empty.
 - Custom categories with a color each, shared by all wallets; the starter categories follow the app's language.
 - Configurable currency by ISO 4217 code (for example BRL, R$); display only, no conversion.
 - Period totals: income, expenses, period result and the balance on the closing date.

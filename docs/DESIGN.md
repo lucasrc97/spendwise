@@ -117,7 +117,8 @@ Only hover/focus color transitions (120ms ease-out); disabled when `prefers-redu
 English and Brazilian Portuguese, sentence case. Terms: **Wallet** / **Carteira**,
 **Period** / **Período** (with open and close dates), **Movement** / **Movimentação**
 (an income or expense entry), **Income** / **Entrada**, **Expense** / **Saída**,
-**Category** / **Categoria**. Buttons start with a verb ("Add movement" / "Adicionar
+**Category** / **Categoria**, **Installments** / **Parcelas** (shown as "Laptop (1/3)" and
+"12×"; never called due dates, since the user may pay early). Buttons start with a verb ("Add movement" / "Adicionar
 movimentação", "Save" / "Salvar", "Delete wallet" / "Excluir carteira"). Language names
 are shown in their own language ("English", "Português (Brasil)"). One exception to the
 verb rule, by the owner's request: the "Restart required" dialog confirms with **OK**.
@@ -193,6 +194,9 @@ name in `label` weight and a muted `body-sm` line with category, type and amount
 the field: arrow keys move the active option (hover overlay plus a 2px focus outline), Enter
 chooses, Escape closes only the list. Terms: **Saved movement** / **Movimentação salva**,
 checkbox **Save for next time** / **Salvar para as próximas vezes**.
+
+**Not set.** In tables, an empty optional value shows an em dash (`—`, hidden from
+screen readers) followed by visually hidden "Not set" / "Não definido" text.
 
 ## Do's and Don'ts
 

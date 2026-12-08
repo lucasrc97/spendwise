@@ -17,6 +17,8 @@ movements (income/expense) by category and pie charts per period and across peri
 - README: English, short, essentials (default).
 - Commits: allowed on branch `feat/initial-app`, several by topic, Conventional Commits in English, real dates. No push, tag or release.
 - Saved movements (0.3.0): a "Save for next time" checkbox on the movement form, for income and expenses; typing a saved name in a new movement suggests it and fills in type, amount, category and description. Saved movements are global (not per wallet), matched by name with case ignored (saving the same name replaces it), and listed in Settings with a delete button. No suggestions while editing a movement.
+- Installments (0.4.0): an "Installments" field when adding a movement (1 = single payment, up to 120). The amount is the total, split in whole cents with the remainder in the first installment. Each installment is an independent movement named "Name (k/n)", dated the same day of each month from the chosen date (clamped to short months). The dates are only a starting point: the user can edit any installment (pay early, pay all at once), so nothing treats them as due dates. No installments field while editing a movement.
+- Editing saved movements (0.4.0): an Edit button in Settings. Only the name is required; amount, category, description and installments can be empty, and an empty field leaves that field of the movement form as it is when the saved movement is used.
 - Category names (0.3.0): only the starter categories the user has not renamed follow the UI language; renamed and user-created categories keep their names.
 - Git identity: the repository needs the GitHub noreply email in its local config before committing (not provided at kickoff).
 
@@ -42,7 +44,7 @@ movements (income/expense) by category and pie charts per period and across peri
 - Movements belong to a wallet and are matched to periods by date; periods in one wallet cannot overlap.
 - Categories are global (shared by all wallets) and store a palette slot (0-7), not a hex color.
 - Starter categories carry a `key` (`src/shared/categories.ts`); the reducer renames them to the current language on load, import and language change (`localizeCategories`), and drops the key when the user renames one. Files from before 0.3.0 get keys from names that match a starter name in any language.
-- Saved movements live in `savedExpenses` (optional in files before 0.3.0). A category used by a movement or a saved movement cannot be deleted.
+- Saved movements live in `savedExpenses` (optional in files before 0.3.0); their `categoryId`, `amount` and `installments` are optional and left out when not set. A category used by a movement or a saved movement cannot be deleted.
 - All saved or imported data passes `parseAppData` (in the main process too) before use: shape, unique ids, existing references, no overlapping periods.
 - UI text lives in `src/renderer/src/i18n` (`en.ts` defines the keys; every language implements `Messages`). Components read it with `useI18n()`; never hardcode user-facing text. Native dialogs in the main process use `src/main/messages.ts`.
 - Numbers, dates and the native date picker share one locale: `en` = en-US, `pt-BR` = pt-BR. The main process reads the language before startup and passes it as Chromium's `--lang`, so a language change needs a restart: choosing another language opens a "Restart required" dialog; OK saves and restarts, Cancel keeps the current language.
