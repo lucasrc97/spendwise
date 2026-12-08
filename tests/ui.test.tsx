@@ -701,3 +701,68 @@ describe('Editing saved movements', () => {
     expect(within(dialog).getByLabelText('Installments')).toHaveValue('2')
   })
 })
+
+describe('Movement dates', () => {
+  it('refuses a date outside the period and keeps the dialog open', async () => {
+    const user = userEvent.setup()
+    const data = seeded()
+    const { api, state } = memoryApi(data)
+    renderApp(api)
+    const current = data.periods[1]!
+    await user.click(await screen.findByRole('button', { name: 'Add movement' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add movement' })
+    const date = within(dialog).getByLabelText('Date')
+    expect(date).toHaveAttribute('min', current.start)
+    expect(date).toHaveAttribute('max', current.end)
+
+    await user.type(within(dialog).getByLabelText('Name'), 'Late bill')
+    await user.type(within(dialog).getByLabelText(/Amount/), '10')
+    fireEvent.change(date, { target: { value: addDays(current.end, 1) } })
+    await user.click(within(dialog).getByRole('button', { name: 'Add movement' }))
+
+    expect(screen.getByRole('dialog', { name: 'Add movement' })).toBeInTheDocument()
+    expect(date).toHaveAccessibleDescription(/^Choose a date in this period: .+\.$/)
+    expect(date).toHaveFocus()
+    expect(state.saved?.transactions ?? data.transactions).toHaveLength(4)
+
+    fireEvent.change(date, { target: { value: current.end } })
+    await user.click(within(dialog).getByRole('button', { name: 'Add movement' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    const table = screen.getByRole('table', { name: /Movements in this period/ })
+    expect(within(table).getByText('Late bill')).toBeInTheDocument()
+  })
+
+  it('checks only the first installment against the period', async () => {
+    const user = userEvent.setup()
+    const data = seeded()
+    const { api, state } = memoryApi(data)
+    renderApp(api)
+    const current = data.periods[1]!
+    await user.click(await screen.findByRole('button', { name: 'Add movement' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add movement' })
+    await user.type(within(dialog).getByLabelText('Name'), 'Sofa')
+    await user.type(within(dialog).getByLabelText(/Amount/), '900')
+    const count = within(dialog).getByLabelText('Installments')
+    await user.clear(count)
+    await user.type(count, '3')
+    fireEvent.change(within(dialog).getByLabelText('Date'), { target: { value: current.start } })
+    await user.click(within(dialog).getByRole('button', { name: 'Add movement' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(state.saved?.transactions).toHaveLength(7))
+    expect(state.saved!.transactions.at(-1)!.date > current.end).toBe(true)
+  })
+
+  it('refuses moving an edited movement out of the period', async () => {
+    const user = userEvent.setup()
+    const data = seeded()
+    const { api } = memoryApi(data)
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: /^Edit Groceries/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit movement' })
+    const date = within(dialog).getByLabelText('Date')
+    fireEvent.change(date, { target: { value: addDays(data.periods[1]!.start, -1) } })
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(screen.getByRole('dialog', { name: 'Edit movement' })).toBeInTheDocument()
+    expect(date).toHaveAccessibleDescription(/^Choose a date in this period/)
+  })
+})

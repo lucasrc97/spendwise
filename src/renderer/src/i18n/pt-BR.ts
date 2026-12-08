@@ -95,8 +95,6 @@ export const ptBR: Messages = {
     noneInPeriod: (flow: FlowType) => `${flowNone(flow)} neste período ainda.`,
     movements: 'Movimentações',
     addMovement: 'Adicionar movimentação',
-    savedOutside: (name: string, date: string) =>
-      `"${name}" foi salva em ${date}, fora do período selecionado.`,
     added: (name: string) => `"${name}" adicionada.`,
     addedInstallments: (name: string, n: number) => `"${name}" adicionada em ${n} parcelas.`,
     updated: (name: string) => `"${name}" atualizada.`,
@@ -137,6 +135,7 @@ export const ptBR: Messages = {
     amountError: (example: string) => `Digite um valor maior que zero, por exemplo ${example}.`,
     date: 'Data',
     enterDate: 'Informe uma data.',
+    dateInPeriod: (range: string) => `Escolha uma data dentro deste período: ${range}.`,
     newCategoryOption: '+ Nova categoria…',
     newCategoryName: 'Nome da nova categoria',
     enterNewCategory: 'Digite um nome para a nova categoria.',

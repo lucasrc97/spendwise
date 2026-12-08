@@ -96,8 +96,6 @@ export const en = {
     noneInPeriod: (flow: FlowType) => `No ${flowName(flow).toLowerCase()} in this period yet.`,
     movements: 'Movements',
     addMovement: 'Add movement',
-    savedOutside: (name: string, date: string) =>
-      `Saved "${name}" on ${date}, outside the selected period.`,
     added: (name: string) => `Added "${name}".`,
     addedInstallments: (name: string, n: number) => `Added "${name}" in ${n} installments.`,
     updated: (name: string) => `Updated "${name}".`,
@@ -138,6 +136,7 @@ export const en = {
     amountError: (example: string) => `Enter an amount greater than zero, for example ${example}.`,
     date: 'Date',
     enterDate: 'Enter a date.',
+    dateInPeriod: (range: string) => `Choose a date in this period: ${range}.`,
     newCategoryOption: '+ New category…',
     newCategoryName: 'New category name',
     enterNewCategory: 'Enter a name for the new category.',

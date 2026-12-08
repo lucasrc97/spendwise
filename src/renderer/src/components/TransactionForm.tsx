@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import type { Category, FlowType, SavedExpense, Transaction } from '@shared/types'
+import type { Category, FlowType, Period, SavedExpense, Transaction } from '@shared/types'
 import { isIsoDate, MAX_INSTALLMENTS, PALETTE_SIZE } from '@shared/validate'
 import {
   centsToInput,
@@ -9,6 +9,7 @@ import {
   parseAmount,
 } from '../lib/money'
 import { useFocusFirstInvalid } from '../lib/useFocusFirstInvalid'
+import { formatRange } from '../lib/dates'
 import { newId } from '../lib/id'
 import {
   installmentDates,
@@ -49,6 +50,11 @@ interface Props {
   initial?: Transaction
   defaultDate: string
   /**
+   * The period the movement is added to or edited in: its date must fall inside it, or it
+   * would vanish from the period's table. With installments, only the first is checked.
+   */
+  period?: Period
+  /**
    * One movement, or one per installment. `saved` is set when the movement should also be
    * kept for next time (with its total amount and installment count).
    */
@@ -76,6 +82,7 @@ export function TransactionForm({
   currency,
   initial,
   defaultDate,
+  period,
   onSubmit,
   onClose,
 }: Props) {
@@ -168,6 +175,9 @@ export function TransactionForm({
       next.installments = t.txForm.installmentsTooSmall(count)
     }
     if (!isIsoDate(date)) next.date = t.txForm.enterDate
+    else if (period && (date < period.start || date > period.end)) {
+      next.date = t.txForm.dateInPeriod(formatRange(period.start, period.end))
+    }
 
     let newCategory: Category | undefined
     let finalCategoryId = categoryId
@@ -373,6 +383,8 @@ export function TransactionForm({
                 type="date"
                 className="input"
                 value={date}
+                min={period?.start}
+                max={period?.end}
                 onChange={(e) => setDate(e.target.value)}
               />
             )}

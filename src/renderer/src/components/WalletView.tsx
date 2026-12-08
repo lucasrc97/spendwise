@@ -81,11 +81,7 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
     }
     const editing = data.transactions.some((t) => t.id === tx.id)
     dispatch({ type: editing ? 'tx/update' : 'tx/add', tx })
-    if (period && !isInPeriod(tx, period)) {
-      setNotice(t.wallet.savedOutside(tx.name, formatDate(tx.date)))
-    } else {
-      setNotice(editing ? t.wallet.updated(tx.name) : t.wallet.added(tx.name))
-    }
+    setNotice(editing ? t.wallet.updated(tx.name) : t.wallet.added(tx.name))
   }
 
   return (
@@ -342,6 +338,7 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
           currency={currency}
           initial={modal.kind === 'editTx' ? modal.tx : undefined}
           defaultDate={period ? clamp(today, period.start, period.end) : today}
+          period={period}
           onSubmit={saveTx}
           onClose={close}
         />
