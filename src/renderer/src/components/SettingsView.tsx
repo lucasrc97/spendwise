@@ -4,13 +4,15 @@ import type { Category, Language, SavedExpense, ThemePref } from '@shared/types'
 import { LANGUAGES } from '@shared/language'
 import { isCurrencyCode, PALETTE_SIZE } from '@shared/validate'
 import { useStore } from '../state/store'
-import { isCategoryUsed } from '../state/reducer'
+import { categoryUsage } from '../state/reducer'
 import { COMMON_CURRENCIES, currencySymbol, formatMoney, formatSigned } from '../lib/money'
-import { seriesColor } from '../lib/palette'
+import { categoryColor, normalizeHex } from '../lib/palette'
 import { useTheme } from '../lib/themeContext'
 import { newId } from '../lib/id'
 import { ConfirmDialog } from './Dialog'
 import { SavedExpenseForm } from './SavedExpenseForm'
+import { CategoryDescriptionDialog, DeleteCategoryDialog } from './CategoryDialogs'
+import { InfoTip } from './InfoTip'
 import { Field } from './Field'
 import { Segmented } from './Segmented'
 import { useI18n } from '../i18n'
@@ -320,9 +322,16 @@ function CategoryManager() {
   useFocusFirstInvalid(addFormRef, error)
   const [msg, setMsg] = useState('')
   const [toDelete, setToDelete] = useState<Category | null>(null)
+  const [toDescribe, setToDescribe] = useState<Category | null>(null)
   // A rename error shows under the table, not in the row, so rows never change height.
   const nameErrorId = useId()
   const [nameError, setNameError] = useState<{ id: string; message: string } | null>(null)
+  /** Shows or clears the shared error line for one control (a name or a hex field). */
+  const reportError = (key: string) => (message: string | undefined) => {
+    if (message) setMsg('')
+    setNameError((prev) => (message ? { id: key, message } : prev?.id === key ? null : prev))
+  }
+  const update = (category: Category) => dispatch({ type: 'category/update', category })
 
   const nameTaken = (name: string, exceptId?: string) =>
     data.categories.some((c) => c.id !== exceptId && c.name.toLowerCase() === name.toLowerCase())
@@ -373,6 +382,7 @@ function CategoryManager() {
             <thead>
               <tr>
                 <th scope="col">{t.common.name}</th>
+                <th scope="col">{t.settings.description}</th>
                 <th scope="col">{t.settings.color}</th>
                 <th scope="col">
                   <span className="visually-hidden">{t.common.actions}</span>
@@ -381,7 +391,6 @@ function CategoryManager() {
             </thead>
             <tbody>
               {data.categories.map((c) => {
-                const used = isCategoryUsed(data, c.id)
                 return (
                   <tr key={c.id}>
                     <td>
@@ -391,55 +400,46 @@ function CategoryManager() {
                         category={c}
                         error={nameError?.id === c.id ? nameError.message : undefined}
                         errorId={nameErrorId}
-                        onError={(message) => {
-                          if (message) setMsg('')
-                          setNameError((prev) =>
-                            message ? { id: c.id, message } : prev?.id === c.id ? null : prev,
-                          )
-                        }}
+                        onError={reportError(c.id)}
                         isTaken={(n) => nameTaken(n, c.id)}
-                        onSave={(name) =>
-                          dispatch({ type: 'category/update', category: { ...c, name } })
-                        }
+                        onSave={(name) => update({ ...c, name })}
                       />
                     </td>
                     <td>
-                      <span className="cat-cell">
-                        <span
-                          className="swatch"
-                          style={{ background: seriesColor(c.color, theme) }}
-                          aria-hidden="true"
-                        />
-                        <select
-                          className="select"
-                          aria-label={t.settings.colorFor(c.name)}
-                          value={c.color}
-                          onChange={(e) =>
-                            dispatch({
-                              type: 'category/update',
-                              category: { ...c, color: Number(e.target.value) },
-                            })
-                          }
+                      <span className="row nowrap">
+                        {c.description ? (
+                          <InfoTip label={t.settings.descriptionOf(c.name)} text={c.description} />
+                        ) : (
+                          <span className="info-tip-slot">
+                            <span aria-hidden="true">—</span>
+                            <span className="visually-hidden">{t.settings.notSet}</span>
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-small"
+                          aria-label={t.settings.editDescriptionLabel(c.name)}
+                          onClick={() => setToDescribe(c)}
                         >
-                          {t.colorNames.map((n, i) => (
-                            <option key={i} value={i}>
-                              {n}
-                            </option>
-                          ))}
-                        </select>
+                          {t.common.edit}
+                        </button>
                       </span>
+                    </td>
+                    <td>
+                      <CategoryColorInput
+                        category={c}
+                        theme={theme}
+                        error={nameError?.id === `${c.id}:hex` ? nameError.message : undefined}
+                        errorId={nameErrorId}
+                        onError={reportError(`${c.id}:hex`)}
+                        onSave={update}
+                      />
                     </td>
                     <td>
                       <button
                         type="button"
                         className="btn btn-small btn-danger"
-                        disabled={used}
-                        title={used ? t.settings.usedTitle : undefined}
-                        aria-label={
-                          used
-                            ? t.settings.deleteUnavailable(c.name)
-                            : t.settings.deleteNamed(c.name)
-                        }
+                        aria-label={t.settings.deleteNamed(c.name)}
                         onClick={() => setToDelete(c)}
                       >
                         {t.common.delete}
@@ -464,15 +464,36 @@ function CategoryManager() {
       </div>
       <p className="small muted">{t.settings.categoryNote}</p>
       {toDelete && (
-        <ConfirmDialog
-          title={t.settings.deleteCategoryTitle}
-          message={t.settings.deleteCategoryMessage(toDelete.name)}
-          confirmLabel={t.settings.deleteCategory}
-          onConfirm={() => {
-            dispatch({ type: 'category/delete', id: toDelete.id })
-            setMsg(t.settings.categoryDeleted(toDelete.name))
+        <DeleteCategoryDialog
+          category={toDelete}
+          categories={data.categories}
+          usage={categoryUsage(data, toDelete.id)}
+          onDelete={(moveTo) => {
+            dispatch({ type: 'category/delete', id: toDelete.id, moveTo: moveTo?.id })
+            setNameError(null)
+            setMsg(
+              moveTo
+                ? t.settings.categoryMoved(toDelete.name, moveTo.name)
+                : t.settings.categoryDeleted(toDelete.name),
+            )
           }}
           onClose={() => setToDelete(null)}
+        />
+      )}
+      {toDescribe && (
+        <CategoryDescriptionDialog
+          category={toDescribe}
+          onSave={(description) => {
+            const next: Category = { ...toDescribe, description }
+            if (!description) delete next.description
+            update(next)
+            setMsg(
+              description
+                ? t.settings.descriptionSaved(toDescribe.name)
+                : t.settings.descriptionRemoved(toDescribe.name),
+            )
+          }}
+          onClose={() => setToDescribe(null)}
         />
       )}
     </section>
@@ -654,5 +675,109 @@ function CategoryNameInput({
         }}
       />
     </div>
+  )
+}
+
+const CUSTOM = 'custom'
+
+/**
+ * A category's color: one of the palette colors (they adapt to the theme) or a custom one
+ * picked with the system color picker or typed as a hex code. The custom controls keep
+ * their place while hidden, so switching never resizes the table.
+ */
+function CategoryColorInput({
+  category,
+  theme,
+  error,
+  errorId,
+  onError,
+  onSave,
+}: {
+  category: Category
+  theme: 'light' | 'dark'
+  error: string | undefined
+  errorId: string
+  onError: (message: string | undefined) => void
+  onSave: (category: Category) => void
+}) {
+  const { t } = useI18n()
+  const custom = category.customColor !== undefined
+  const color = categoryColor(category, theme)
+  const [hex, setHex] = useState(color)
+  // A color changed elsewhere (the picker, the select, an import) shows in the field.
+  const [shown, setShown] = useState(color)
+  if (shown !== color) {
+    setShown(color)
+    setHex(color)
+  }
+
+  const withColor = (customColor: string | undefined): Category => {
+    const next: Category = { ...category, customColor }
+    if (!customColor) delete next.customColor
+    return next
+  }
+
+  function commitHex() {
+    const value = normalizeHex(hex)
+    if (!value) return onError(t.settings.invalidHex)
+    onError(undefined)
+    setHex(value)
+    if (value !== category.customColor) onSave(withColor(value))
+  }
+
+  return (
+    <span className="cat-cell color-cell">
+      <span className="swatch" style={{ background: color }} aria-hidden="true" />
+      <select
+        className="select"
+        aria-label={t.settings.colorFor(category.name)}
+        value={custom ? CUSTOM : category.color}
+        onChange={(e) => {
+          onError(undefined)
+          if (e.target.value === CUSTOM) return onSave(withColor(color))
+          onSave({ ...withColor(undefined), color: Number(e.target.value) })
+        }}
+      >
+        {t.colorNames.map((n, i) => (
+          <option key={i} value={i}>
+            {n}
+          </option>
+        ))}
+        <option value={CUSTOM}>{t.settings.customColor}</option>
+      </select>
+      <span className={custom ? 'color-custom' : 'color-custom keep-space'}>
+        <input
+          type="color"
+          className="color-input"
+          aria-label={t.settings.pickColorFor(category.name)}
+          disabled={!custom}
+          value={color}
+          onChange={(e) => {
+            onError(undefined)
+            onSave(withColor(e.target.value.toLowerCase()))
+          }}
+        />
+        <input
+          className="input hex-input"
+          aria-label={t.settings.hexFor(category.name)}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
+          disabled={!custom}
+          spellCheck={false}
+          autoComplete="off"
+          maxLength={7}
+          value={hex}
+          onChange={(e) => setHex(e.target.value)}
+          onBlur={commitHex}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commitHex()
+            if (e.key === 'Escape') {
+              setHex(color)
+              onError(undefined)
+            }
+          }}
+        />
+      </span>
+    </span>
   )
 }

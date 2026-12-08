@@ -39,6 +39,52 @@ describe('reducer', () => {
     )
   })
 
+  it('moves the items of a deleted category to the chosen one', () => {
+    let s = seeded()
+    const [used, target, third] = s.categories
+    s = reducer(s, {
+      type: 'saved/upsert',
+      saved: { id: 's1', name: 'Snack', description: '', categoryId: used!.id, type: 'out' },
+    })
+    s = reducer(s, {
+      type: 'plan/add',
+      plan: {
+        id: 'pl1',
+        walletId: 'w1',
+        name: 'Gym',
+        description: '',
+        categoryId: used!.id,
+        type: 'out',
+        kind: 'repeat',
+        amount: 9000,
+        start: '2026-11-05',
+      },
+      first: {
+        id: 't2',
+        walletId: 'w1',
+        name: 'Gym',
+        description: '',
+        categoryId: used!.id,
+        type: 'out',
+        amount: 9000,
+        date: '2026-11-05',
+        planId: 'pl1',
+        occurrence: 0,
+      },
+    })
+    // Without a valid target nothing changes.
+    expect(reducer(s, { type: 'category/delete', id: used!.id, moveTo: used!.id })).toBe(s)
+    expect(reducer(s, { type: 'category/delete', id: used!.id, moveTo: 'nope' })).toBe(s)
+    const next = reducer(s, { type: 'category/delete', id: used!.id, moveTo: target!.id })
+    expect(next.categories.map((c) => c.id)).not.toContain(used!.id)
+    expect(next.transactions.every((t) => t.categoryId === target!.id)).toBe(true)
+    expect(next.savedExpenses[0]!.categoryId).toBe(target!.id)
+    expect(next.plans[0]!.categoryId).toBe(target!.id)
+    // Other categories are untouched, and the result is still valid data.
+    expect(next.categories).toContainEqual(third)
+    expect(parseAppData(next)).not.toBeNull()
+  })
+
   it('deleting a wallet removes its periods and movements', () => {
     const s = reducer(seeded(), { type: 'wallet/delete', id: 'w1' })
     expect(s.wallets).toEqual([])

@@ -3,7 +3,7 @@ import type { Category, FlowType, Period, Transaction } from '@shared/types'
 import { byCategory, compareByCategory, totals, transactionsInPeriod } from '../lib/calc'
 import { formatRange, periodName } from '../lib/dates'
 import { formatMoney, formatSigned } from '../lib/money'
-import { seriesColor } from '../lib/palette'
+import { categoryColor } from '../lib/palette'
 import { useTheme } from '../lib/themeContext'
 import { CategoryPie } from './CategoryPie'
 import { useI18n } from '../i18n'
@@ -128,7 +128,7 @@ export function CompareView({ periods, txs, flow, categories, currency }: Props)
                             <span className="cat-cell">
                               <span
                                 className="swatch"
-                                style={{ background: seriesColor(cat?.color ?? 0, theme) }}
+                                style={{ background: categoryColor(cat, theme) }}
                                 aria-hidden="true"
                               />
                               {cat?.name ?? t.common.unknownCategory}

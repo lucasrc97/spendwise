@@ -448,6 +448,11 @@ p {
   align-items: center;
 }
 
+.field-control-row > .select {
+  flex: 1 1 160px;
+  width: auto;
+}
+
 .field-control-row > .input {
   flex: 1 1 200px;
   width: auto;
@@ -582,6 +587,121 @@ legend {
 .cat-cell {
   display: inline-flex;
   align-items: center;
+}
+
+.row.nowrap {
+  flex-wrap: nowrap;
+}
+
+/* ---------- Category color ---------- */
+
+.color-cell {
+  gap: var(--space-sm);
+}
+
+.color-cell .swatch {
+  margin-right: 0;
+}
+
+/* Each control keeps its natural width: a narrow window scrolls the table instead. */
+.color-cell > * {
+  flex: none;
+}
+
+.color-cell .select {
+  width: auto;
+}
+
+.color-custom {
+  display: inline-flex;
+  gap: var(--space-xs);
+  align-items: center;
+}
+
+.color-input {
+  width: var(--color-input-size);
+  height: var(--color-input-size);
+  padding: 2px;
+  cursor: pointer;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+}
+
+.hex-input.input {
+  width: var(--hex-input-width);
+  font-family: var(--font-family);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Help bubble ("?") ---------- */
+
+.info-tip {
+  display: inline-flex;
+  flex: none;
+}
+
+.info-tip-button,
+.info-tip-slot {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--info-tip-size);
+  height: var(--info-tip-size);
+}
+
+.info-tip-button {
+  padding: 0;
+  font: inherit;
+  font-size: var(--font-size-label-md);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--color-on-surface-muted);
+  cursor: help;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-input);
+  border-radius: 50%;
+  transition:
+    color var(--motion-fast),
+    border-color var(--motion-fast);
+}
+
+.info-tip-button:hover {
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.info-tip-slot {
+  color: var(--color-on-surface-muted);
+}
+
+/* Fixed to the window and placed by InfoTip, so it floats over everything and moves nothing. */
+.info-tip-bubble {
+  position: fixed;
+  z-index: 10;
+  max-width: var(--tooltip-max);
+  padding: var(--space-sm) var(--space-md);
+  font-size: var(--font-size-body-sm);
+  font-weight: 400;
+  line-height: var(--line-height-body-sm);
+  color: var(--color-on-surface);
+  white-space: pre-line;
+  visibility: hidden;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-dialog);
+}
+
+.info-tip-bubble[hidden] {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .info-tip-bubble {
+    border-color: CanvasText;
+  }
 }
 
 /* ---------- Tabs ---------- */

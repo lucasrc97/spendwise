@@ -1,3 +1,4 @@
+import { joinList } from './list'
 import type { FlowType } from '@shared/types'
 import type { Messages } from './en'
 
@@ -284,12 +285,39 @@ export const ptBR: Messages = {
     noCategories: 'Nenhuma categoria ainda. Adicione uma acima.',
     color: 'Cor',
     colorFor: (name: string) => `Cor de ${name}`,
-    usedTitle: 'Usada por movimentações ou movimentações salvas; altere-as primeiro',
-    deleteUnavailable: (name: string) =>
-      `Excluir ${name} (indisponível: usada por movimentações ou movimentações salvas)`,
     deleteNamed: (name: string) => `Excluir ${name}`,
     categoryNote:
-      'Uma categoria usada por movimentações ou movimentações salvas não pode ser excluída.',
+      'Ao excluir uma categoria em uso, as movimentações, movimentações salvas e cobranças dela vão para outra categoria que você escolher.',
+    customColor: 'Personalizada…',
+    pickColorFor: (name: string) => `Escolher cor para ${name}`,
+    hexFor: (name: string) => `Código hex de ${name}`,
+    invalidHex: 'Use um código hex como #1a2b3c.',
+    description: 'Descrição',
+    descriptionOf: (name: string) => `Descrição de ${name}`,
+    editDescriptionLabel: (name: string) => `Editar descrição de ${name}`,
+    descriptionTitle: (name: string) => `Descrição de ${name}`,
+    descriptionHint:
+      'O que entra nesta categoria, por exemplo: mercado, padaria, delivery. Aparece como ajuda onde a categoria é escolhida.',
+    descriptionSaved: (name: string) => `Descrição de "${name}" salva.`,
+    descriptionRemoved: (name: string) => `Descrição de "${name}" removida.`,
+    usage: (transactions: number, saved: number, plans: number) =>
+      joinList(
+        [
+          transactions &&
+            `${transactions} ${transactions === 1 ? 'movimentação' : 'movimentações'}`,
+          saved && `${saved} ${saved === 1 ? 'movimentação salva' : 'movimentações salvas'}`,
+          plans && `${plans} ${plans === 1 ? 'cobrança' : 'cobranças'}`,
+        ],
+        'e',
+      ),
+    deleteUsedMessage: (name: string, usage: string) =>
+      `"${name}" é usada por ${usage}. Escolha a categoria que vai recebê-las.`,
+    moveTo: 'Mover para',
+    moveAndDelete: 'Mover e excluir',
+    noOtherCategory:
+      'Adicione outra categoria antes: as movimentações dela precisam de uma categoria de destino.',
+    categoryMoved: (name: string, target: string) =>
+      `"${name}" excluída; os itens foram para "${target}".`,
     deleteCategoryTitle: 'Excluir categoria?',
     deleteCategoryMessage: (name: string) => `"${name}" será excluída.`,
     deleteCategory: 'Excluir categoria',

@@ -43,6 +43,10 @@
   --space-xl: 40px;
 
   --swatch-size: 12px;
+  --info-tip-size: 24px;
+  --tooltip-max: 280px;
+  --color-input-size: 36px;
+  --hex-input-width: 11ch;
   --sidebar-width: 240px;
   --content-max: 1100px;
   --motion-fast: 120ms ease-out;

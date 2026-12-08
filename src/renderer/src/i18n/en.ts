@@ -1,3 +1,4 @@
+import { joinList } from './list'
 import type { CategoryKey, FlowType } from '@shared/types'
 
 const flowName = (flow: FlowType) => (flow === 'out' ? 'Expenses' : 'Income')
@@ -283,11 +284,37 @@ export const en = {
     noCategories: 'No categories yet. Add one above.',
     color: 'Color',
     colorFor: (name: string) => `Color for ${name}`,
-    usedTitle: 'Used by movements or saved movements; change them first',
-    deleteUnavailable: (name: string) =>
-      `Delete ${name} (unavailable: used by movements or saved movements)`,
     deleteNamed: (name: string) => `Delete ${name}`,
-    categoryNote: 'A category used by movements or saved movements cannot be deleted.',
+    categoryNote:
+      'Deleting a category in use moves its movements, saved movements and charges to another category you choose.',
+    customColor: 'Custom…',
+    pickColorFor: (name: string) => `Pick a color for ${name}`,
+    hexFor: (name: string) => `Hex code for ${name}`,
+    invalidHex: 'Use a hex code such as #1a2b3c.',
+    description: 'Description',
+    descriptionOf: (name: string) => `Description of ${name}`,
+    editDescriptionLabel: (name: string) => `Edit description of ${name}`,
+    descriptionTitle: (name: string) => `Description of ${name}`,
+    descriptionHint:
+      'What goes in this category, for example: groceries, bakery, delivery. Shown as help where the category is chosen.',
+    descriptionSaved: (name: string) => `Description of "${name}" saved.`,
+    descriptionRemoved: (name: string) => `Description of "${name}" removed.`,
+    usage: (transactions: number, saved: number, plans: number) =>
+      joinList(
+        [
+          transactions && `${transactions} ${transactions === 1 ? 'movement' : 'movements'}`,
+          saved && `${saved} ${saved === 1 ? 'saved movement' : 'saved movements'}`,
+          plans && `${plans} ${plans === 1 ? 'charge' : 'charges'}`,
+        ],
+        'and',
+      ),
+    deleteUsedMessage: (name: string, usage: string) =>
+      `"${name}" is used by ${usage}. Choose the category that receives them.`,
+    moveTo: 'Move to',
+    moveAndDelete: 'Move and delete',
+    noOtherCategory: 'Add another category first: its movements need a category to move to.',
+    categoryMoved: (name: string, target: string) =>
+      `Deleted "${name}"; its items moved to "${target}".`,
     deleteCategoryTitle: 'Delete category?',
     deleteCategoryMessage: (name: string) => `"${name}" will be deleted.`,
     deleteCategory: 'Delete category',

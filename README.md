@@ -10,7 +10,8 @@ A desktop app to track money in wallets, split into periods you define, with inc
 - Installments and monthly charges: split a total into installments or tick "Repeat every month"; the first is added now and each later one shows in the period's **Pending** tab, to add on the first day or on its due date.
 - Stop a charge at any time, or pay off the remaining installments on one date.
 - Saved movements: tick "Save for next time", and typing that name later fills in the rest; edit them in Settings, leaving any field but the name empty.
-- Custom categories with a color each, shared by all wallets; the starter categories follow the app's language.
+- Custom categories shared by all wallets, each with one of 8 colors or any custom color (picker or hex code) and an optional description shown as help; the starter categories follow the app's language.
+- Delete a category in use by moving its movements to another category.
 - Configurable currency by ISO 4217 code (for example BRL, R$); display only, no conversion.
 - Period totals: income, expenses, period result and the balance on the closing date.
 - Pie chart of a period by category, with a table of amounts.

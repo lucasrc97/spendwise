@@ -15,6 +15,7 @@ import { parseInstallments, splitAmount } from '../lib/installments'
 import { occurrenceTx } from '../lib/plans'
 import { Dialog } from './Dialog'
 import { Field } from './Field'
+import { InfoTip } from './InfoTip'
 import { Segmented } from './Segmented'
 import { useI18n } from '../i18n'
 
@@ -92,6 +93,7 @@ export function TransactionForm({
     initial?.categoryId ?? categories[0]?.id ?? NEW_CATEGORY,
   )
   const [newCategoryName, setNewCategoryName] = useState('')
+  const chosenCategory = categories.find((c) => c.id === categoryId)
   const digits = currencyDigits(currency)
   const [amount, setAmount] = useState(initial ? centsToInput(initial.amount, digits) : '')
   const [date, setDate] = useState(initial?.date ?? defaultDate)
@@ -393,7 +395,21 @@ export function TransactionForm({
               />
             )}
           </Field>
-          <Field label={t.common.category} error={errors.category}>
+          <Field
+            label={t.common.category}
+            error={errors.category}
+            trailing={
+              // The slot stays when there is no description, so the select never resizes.
+              chosenCategory?.description ? (
+                <InfoTip
+                  label={t.settings.descriptionOf(chosenCategory.name)}
+                  text={chosenCategory.description}
+                />
+              ) : (
+                <span className="info-tip-slot" aria-hidden="true" />
+              )
+            }
+          >
             {(p) => (
               <select
                 {...p}

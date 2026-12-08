@@ -1,3 +1,5 @@
+import { isHexColor } from '@shared/validate'
+
 /**
  * Categorical palette, validated for color-vision deficiency in both themes
  * (adjacent CVD Delta E >= 10, normal-vision >= 20). Order matters: keep it.
@@ -13,4 +15,20 @@ export const PALETTE = {
 export function seriesColor(slot: number, theme: 'light' | 'dark'): string {
   const list = PALETTE[theme]
   return list[((slot % list.length) + list.length) % list.length] as string
+}
+
+/** The color a category is drawn with: the one the user picked, or its palette slot. */
+export function categoryColor(
+  category: { color: number; customColor?: string } | undefined,
+  theme: 'light' | 'dark',
+): string {
+  return category?.customColor ?? seriesColor(category?.color ?? 0, theme)
+}
+
+/** Accepts `#abc`, `abc`, `#aabbcc` or `aabbcc` (any case) and returns `#aabbcc`, or null. */
+export function normalizeHex(input: string): string | null {
+  let v = input.trim().toLowerCase()
+  if (!v.startsWith('#')) v = `#${v}`
+  if (/^#[0-9a-f]{3}$/.test(v)) v = `#${[...v.slice(1)].map((x) => x + x).join('')}`
+  return isHexColor(v) ? v : null
 }
