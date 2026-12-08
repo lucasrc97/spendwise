@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import type { Category, FlowType, SavedExpense, Transaction } from '@shared/types'
-import { isIsoDate, PALETTE_SIZE } from '@shared/validate'
+import { isIsoDate, MAX_INSTALLMENTS, PALETTE_SIZE } from '@shared/validate'
 import {
   centsToInput,
   currencyDigits,
@@ -10,6 +10,12 @@ import {
 } from '../lib/money'
 import { useFocusFirstInvalid } from '../lib/useFocusFirstInvalid'
 import { newId } from '../lib/id'
+import {
+  installmentDates,
+  installmentName,
+  parseInstallments,
+  splitAmount,
+} from '../lib/installments'
 import { Dialog } from './Dialog'
 import { Field } from './Field'
 import { Segmented } from './Segmented'
@@ -42,8 +48,15 @@ interface Props {
   currency: string
   initial?: Transaction
   defaultDate: string
-  /** `save` is true when the movement should also be kept for next time. */
-  onSubmit: (tx: Transaction, newCategory: Category | undefined, save: boolean) => void
+  /**
+   * One movement, or one per installment. `saved` is set when the movement should also be
+   * kept for next time (with its total amount and installment count).
+   */
+  onSubmit: (
+    txs: Transaction[],
+    newCategory: Category | undefined,
+    saved: Omit<SavedExpense, 'id'> | null,
+  ) => void
   onClose: () => void
 }
 
@@ -52,6 +65,7 @@ interface Errors {
   category?: string
   newCategory?: string
   amount?: string
+  installments?: string
   date?: string
 }
 
@@ -76,6 +90,8 @@ export function TransactionForm({
   const digits = currencyDigits(currency)
   const [amount, setAmount] = useState(initial ? centsToInput(initial.amount, digits) : '')
   const [date, setDate] = useState(initial?.date ?? defaultDate)
+  // Only when adding: an edited movement is always one movement.
+  const [installments, setInstallments] = useState('1')
   const [saveIt, setSaveIt] = useState(false)
   const [errors, setErrors] = useState<Errors>({})
   // Suggestions: only when adding, so editing never overwrites a movement by accident.
@@ -90,13 +106,20 @@ export function TransactionForm({
   const formRef = useRef<HTMLFormElement>(null)
   useFocusFirstInvalid(formRef, errors)
   const preview = amount.trim() ? parseAmount(amount, digits) : null
+  const count = initial ? 1 : parseInstallments(installments, MAX_INSTALLMENTS)
+  const split = preview !== null && count !== null && count > 1 ? splitAmount(preview, count) : null
 
   function fillFrom(x: SavedExpense) {
     setName(x.name)
     setType(x.type)
-    setAmount(centsToInput(x.amount, digits))
-    setDescription(x.description)
-    if (categories.some((c) => c.id === x.categoryId)) setCategoryId(x.categoryId)
+    // Fields left empty in the saved movement keep what the form has.
+    if (x.amount !== undefined) setAmount(centsToInput(x.amount, digits))
+    if (x.description) setDescription(x.description)
+    if (x.installments !== undefined) setInstallments(String(x.installments))
+    const savedCategory = x.categoryId
+    if (savedCategory && categories.some((c) => c.id === savedCategory)) {
+      setCategoryId(savedCategory)
+    }
     setErrors({})
     setListOpen(false)
     setActive(-1)
@@ -139,6 +162,11 @@ export function TransactionForm({
           ? t.txForm.wholeAmount(centsToInput(1200, 0))
           : t.txForm.amountError(centsToInput(1250, digits))
     }
+    if (count === null) next.installments = t.txForm.installmentsError(MAX_INSTALLMENTS)
+    const parts = cents !== null && count !== null ? splitAmount(cents, count) : null
+    if (cents !== null && count !== null && !parts) {
+      next.installments = t.txForm.installmentsTooSmall(count)
+    }
     if (!isIsoDate(date)) next.date = t.txForm.enterDate
 
     let newCategory: Category | undefined
@@ -161,21 +189,43 @@ export function TransactionForm({
     }
 
     setErrors(next)
-    if (Object.keys(next).length || cents === null) return
-    onSubmit(
-      {
-        id: initial?.id ?? newId(),
-        walletId,
-        name: trimmedName,
-        description: description.trim(),
-        categoryId: finalCategoryId,
-        type,
-        amount: cents,
-        date,
-      },
-      newCategory,
-      saveIt,
-    )
+    if (Object.keys(next).length || cents === null || count === null || !parts) return
+    const desc = description.trim()
+    const txs: Transaction[] =
+      count === 1
+        ? [
+            {
+              id: initial?.id ?? newId(),
+              walletId,
+              name: trimmedName,
+              description: desc,
+              categoryId: finalCategoryId,
+              type,
+              amount: cents,
+              date,
+            },
+          ]
+        : installmentDates(date, count).map((d, i) => ({
+            id: newId(),
+            walletId,
+            name: installmentName(trimmedName, i, count),
+            description: desc,
+            categoryId: finalCategoryId,
+            type,
+            amount: parts[i] as number,
+            date: d,
+          }))
+    const saved = saveIt
+      ? {
+          name: trimmedName,
+          description: desc,
+          categoryId: finalCategoryId,
+          type,
+          amount: cents,
+          ...(count > 1 && { installments: count }),
+        }
+      : null
+    onSubmit(txs, newCategory, saved)
     onClose()
   }
 
@@ -246,11 +296,14 @@ export function TransactionForm({
                         >
                           <span className="combo-name">{x.name}</span>
                           <span className="combo-meta">
-                            {categories.find((c) => c.id === x.categoryId)?.name ??
-                              t.common.unknownCategory}
-                            {' · '}
-                            {x.type === 'out' ? t.txTable.expense : t.txTable.income}{' '}
-                            {formatMoney(x.amount, currency)}
+                            {[
+                              categories.find((c) => c.id === x.categoryId)?.name,
+                              x.type === 'out' ? t.txTable.expense : t.txTable.income,
+                              x.amount !== undefined && formatMoney(x.amount, currency),
+                              x.installments && t.txForm.inInstallments(x.installments),
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
                           </span>
                         </li>
                       ))}
@@ -266,7 +319,11 @@ export function TransactionForm({
             </p>
           )}
           <Field
-            label={t.txForm.amountLabel(currencySymbol(currency))}
+            label={
+              count !== null && count > 1
+                ? t.txForm.totalLabel(currencySymbol(currency))
+                : t.txForm.amountLabel(currencySymbol(currency))
+            }
             error={errors.amount}
             hint={preview !== null ? `= ${formatMoney(preview, currency)}` : t.txForm.amountHint}
           >
@@ -281,6 +338,34 @@ export function TransactionForm({
               />
             )}
           </Field>
+          {!initial && (
+            <Field
+              label={t.txForm.installments}
+              error={errors.installments}
+              hint={
+                count !== null && count > 1
+                  ? (split
+                      ? `${t.txForm.installmentsSplit(
+                          split.length,
+                          formatMoney(split[0] as number, currency),
+                          formatMoney(split[split.length - 1] as number, currency),
+                        )}. `
+                      : '') + t.txForm.installmentsDates
+                  : t.txForm.installmentsHint
+              }
+            >
+              {(p) => (
+                <input
+                  {...p}
+                  className="input num"
+                  inputMode="numeric"
+                  value={installments}
+                  maxLength={3}
+                  onChange={(e) => setInstallments(e.target.value)}
+                />
+              )}
+            </Field>
+          )}
           <Field label={t.txForm.date} error={errors.date}>
             {(p) => (
               <input

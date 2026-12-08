@@ -98,6 +98,7 @@ export const ptBR: Messages = {
     savedOutside: (name: string, date: string) =>
       `"${name}" foi salva em ${date}, fora do período selecionado.`,
     added: (name: string) => `"${name}" adicionada.`,
+    addedInstallments: (name: string, n: number) => `"${name}" adicionada em ${n} parcelas.`,
     updated: (name: string) => `"${name}" atualizada.`,
     deleted: (name: string) => `"${name}" excluída.`,
     deletePeriodTitle: 'Excluir período?',
@@ -144,7 +145,7 @@ export const ptBR: Messages = {
     add: 'Adicionar movimentação',
     saveForLater: 'Salvar para as próximas vezes',
     saveForLaterHint:
-      'Ao digitar este nome numa nova movimentação, o tipo, o valor, a categoria e a descrição são preenchidos.',
+      'Ao digitar este nome numa nova movimentação, o tipo, o valor, as parcelas, a categoria e a descrição são preenchidos.',
     replacesSaved: (name: string) => `Substitui "${name}" salva.`,
     suggestions: 'Movimentações salvas',
     suggestionCount: (n: number) =>
@@ -152,6 +153,16 @@ export const ptBR: Messages = {
         ? '1 movimentação salva corresponde. Use as setas para escolhê-la.'
         : `${n} movimentações salvas correspondem. Use as setas para escolher uma.`,
     filledFrom: (name: string) => `Preenchido com "${name}" salva.`,
+    totalLabel: (symbol: string) => `Valor total (${symbol})`,
+    installments: 'Parcelas',
+    installmentsHint: 'Use 1 para pagamento à vista.',
+    installmentsError: (max: number) => `Digite um número inteiro de 1 a ${max}.`,
+    installmentsTooSmall: (n: number) => `O valor é pequeno demais para dividir em ${n} parcelas.`,
+    installmentsSplit: (count: number, first: string, rest: string) =>
+      first === rest ? `${count} × ${rest}` : `1 × ${first} + ${count - 1} × ${rest}`,
+    installmentsDates:
+      'Uma movimentação por mês, a partir da data escolhida. Cada uma pode ser editada depois, por exemplo para antecipar.',
+    inInstallments: (n: number) => `em ${n}x`,
   },
 
   txTable: {
@@ -242,7 +253,7 @@ export const ptBR: Messages = {
     categoryNameOf: (name: string) => `Nome da categoria ${name}`,
     saved: 'Movimentações salvas',
     savedText:
-      'Ao digitar um nome salvo numa nova movimentação, o resto é preenchido. Para salvar, marque "Salvar para as próximas vezes" ao adicionar ou editar uma movimentação.',
+      'Ao digitar um nome salvo numa nova movimentação, o resto é preenchido. Para salvar, marque "Salvar para as próximas vezes" ao adicionar ou editar uma movimentação. Só o nome é obrigatório: os campos vazios ficam para você preencher.',
     savedEmpty: 'Nenhuma movimentação salva ainda.',
     savedCaption: 'Movimentações salvas, por nome',
     deleteSavedNamed: (name: string) => `Excluir ${name} salva`,
@@ -251,5 +262,15 @@ export const ptBR: Messages = {
       `"${name}" deixará de ser sugerida. As movimentações já adicionadas continuam como estão.`,
     deleteSaved: 'Excluir movimentação salva',
     savedDeleted: (name: string) => `"${name}" salva foi excluída.`,
+    notSet: 'Não definido',
+    editSavedNamed: (name: string) => `Editar ${name} salva`,
+    editSavedTitle: 'Editar movimentação salva',
+    savedUpdated: (name: string) => `"${name}" salva foi atualizada.`,
+    savedNameUsed: 'Já existe uma movimentação salva com este nome.',
+    amountOptional: (symbol: string) => `Valor total (${symbol}, opcional)`,
+    categoryOptional: 'Categoria (opcional)',
+    noCategory: 'Nenhuma',
+    installmentsOptional: 'Parcelas (opcional)',
+    installmentsSavedHint: 'Deixe vazio ou 1 para pagamento à vista.',
   },
 }

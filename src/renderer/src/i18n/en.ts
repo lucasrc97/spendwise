@@ -99,6 +99,7 @@ export const en = {
     savedOutside: (name: string, date: string) =>
       `Saved "${name}" on ${date}, outside the selected period.`,
     added: (name: string) => `Added "${name}".`,
+    addedInstallments: (name: string, n: number) => `Added "${name}" in ${n} installments.`,
     updated: (name: string) => `Updated "${name}".`,
     deleted: (name: string) => `Deleted "${name}".`,
     deletePeriodTitle: 'Delete period?',
@@ -145,7 +146,7 @@ export const en = {
     add: 'Add movement',
     saveForLater: 'Save for next time',
     saveForLaterHint:
-      'Typing this name in a new movement fills in the type, amount, category and description.',
+      'Typing this name in a new movement fills in the type, amount, installments, category and description.',
     replacesSaved: (name: string) => `Replaces the saved "${name}".`,
     suggestions: 'Saved movements',
     suggestionCount: (n: number) =>
@@ -153,6 +154,16 @@ export const en = {
         ? '1 saved movement matches. Use the arrow keys to choose it.'
         : `${n} saved movements match. Use the arrow keys to choose one.`,
     filledFrom: (name: string) => `Filled in from the saved "${name}".`,
+    totalLabel: (symbol: string) => `Total amount (${symbol})`,
+    installments: 'Installments',
+    installmentsHint: 'Use 1 for a single payment.',
+    installmentsError: (max: number) => `Enter a whole number from 1 to ${max}.`,
+    installmentsTooSmall: (n: number) => `The amount is too small to split into ${n} installments.`,
+    installmentsSplit: (count: number, first: string, rest: string) =>
+      first === rest ? `${count} × ${rest}` : `1 × ${first} + ${count - 1} × ${rest}`,
+    installmentsDates:
+      'One movement per month, starting on the chosen date. Each one can be edited later, for example to pay early.',
+    inInstallments: (n: number) => `in ${n} installments`,
   },
 
   txTable: {
@@ -240,7 +251,7 @@ export const en = {
     categoryNameOf: (name: string) => `Name of category ${name}`,
     saved: 'Saved movements',
     savedText:
-      'Typing a saved name in a new movement fills in the rest. To save one, tick "Save for next time" when adding or editing a movement.',
+      'Typing a saved name in a new movement fills in the rest. To save one, tick "Save for next time" when adding or editing a movement. Only the name is required: empty fields are left for you to fill in.',
     savedEmpty: 'No saved movements yet.',
     savedCaption: 'Saved movements, by name',
     deleteSavedNamed: (name: string) => `Delete saved ${name}`,
@@ -249,6 +260,16 @@ export const en = {
       `"${name}" will no longer be suggested. Movements already added stay as they are.`,
     deleteSaved: 'Delete saved movement',
     savedDeleted: (name: string) => `Deleted the saved "${name}".`,
+    notSet: 'Not set',
+    editSavedNamed: (name: string) => `Edit saved ${name}`,
+    editSavedTitle: 'Edit saved movement',
+    savedUpdated: (name: string) => `Updated the saved "${name}".`,
+    savedNameUsed: 'A saved movement with this name already exists.',
+    amountOptional: (symbol: string) => `Total amount (${symbol}, optional)`,
+    categoryOptional: 'Category (optional)',
+    noCategory: 'None',
+    installmentsOptional: 'Installments (optional)',
+    installmentsSavedHint: 'Leave empty or 1 for a single payment.',
   },
 }
 

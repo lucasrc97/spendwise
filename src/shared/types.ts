@@ -45,15 +45,21 @@ export interface Transaction {
   date: IsoDate
 }
 
-/** A movement kept to fill in the form again; matched by name, not tied to a wallet. */
+/**
+ * A movement kept to fill in the form again; matched by name, not tied to a wallet.
+ * Only the name is required: an empty field leaves that field of the form as it is.
+ */
 export interface SavedExpense {
   id: string
   name: string
+  /** Empty when not set. */
   description: string
-  categoryId: string
+  categoryId?: string
   type: FlowType
-  /** Amount in minor units (cents), always positive. */
-  amount: number
+  /** Total amount in minor units (cents), always positive. */
+  amount?: number
+  /** Number of installments, 2 or more; absent for a single payment. */
+  installments?: number
 }
 
 export interface Settings {

@@ -6,6 +6,8 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const CURRENCY_RE = /^[A-Z]{3}$/
 const MAX_TEXT = 500
 export const PALETTE_SIZE = 8
+/** Most installments one movement can be split into. */
+export const MAX_INSTALLMENTS = 120
 
 type Rec = Record<string, unknown>
 
@@ -72,6 +74,10 @@ function isTransaction(v: unknown): v is Transaction {
   )
 }
 
+export function isInstallmentCount(v: unknown): v is number {
+  return Number.isInteger(v) && (v as number) >= 2 && (v as number) <= MAX_INSTALLMENTS
+}
+
 function isSavedExpense(v: unknown): v is SavedExpense {
   return (
     isRec(v) &&
@@ -79,10 +85,10 @@ function isSavedExpense(v: unknown): v is SavedExpense {
     isText(v.name, 80) &&
     (v.name as string).trim().length > 0 &&
     isText(v.description) &&
-    isId(v.categoryId) &&
+    (v.categoryId === undefined || isId(v.categoryId)) &&
     (v.type === 'in' || v.type === 'out') &&
-    Number.isSafeInteger(v.amount) &&
-    (v.amount as number) > 0
+    (v.amount === undefined || (Number.isSafeInteger(v.amount) && (v.amount as number) > 0)) &&
+    (v.installments === undefined || isInstallmentCount(v.installments))
   )
 }
 
@@ -112,7 +118,9 @@ function isConsistent(
   if (!transactions.every((t) => walletIds.has(t.walletId) && categoryIds.has(t.categoryId))) {
     return false
   }
-  if (!saved.every((x) => categoryIds.has(x.categoryId))) return false
+  if (!saved.every((x) => x.categoryId === undefined || categoryIds.has(x.categoryId))) {
+    return false
+  }
   const sorted = [...periods].sort((a, b) =>
     a.walletId === b.walletId ? (a.start < b.start ? -1 : 1) : a.walletId < b.walletId ? -1 : 1,
   )
@@ -179,13 +187,17 @@ export function parseAppData(v: unknown): AppData | null {
         date,
       }),
     ),
-    savedExpenses: saved.map(({ id, name, description, categoryId, type, amount }) => ({
-      id,
-      name,
-      description,
-      categoryId,
-      type,
-      amount,
-    })),
+    // Fields that are not set are left out rather than stored as undefined.
+    savedExpenses: saved.map(
+      ({ id, name, description, categoryId, type, amount, installments }) => ({
+        id,
+        name,
+        description,
+        type,
+        ...(categoryId !== undefined && { categoryId }),
+        ...(amount !== undefined && { amount }),
+        ...(installments !== undefined && { installments }),
+      }),
+    ),
   }
 }

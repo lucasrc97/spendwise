@@ -104,6 +104,48 @@ describe('saved movements', () => {
     expect(s.categories[0]!.key).toBe('food')
   })
 
+  it('accepts saved movements with only a name and a type, and stores no empty keys', () => {
+    const s = reducer(seeded(), {
+      type: 'saved/upsert',
+      saved: { id: 's1', name: 'Gift', description: '', type: 'out' },
+    })
+    const parsed = parseAppData(JSON.parse(JSON.stringify(s)))
+    expect(parsed?.savedExpenses).toEqual([
+      { id: 's1', name: 'Gift', description: '', type: 'out' },
+    ])
+    expect(Object.keys(parsed!.savedExpenses[0]!)).toEqual(['id', 'name', 'description', 'type'])
+  })
+
+  it('round-trips installments and updates a saved movement by id', () => {
+    const base = seeded()
+    const cat = base.categories[1]!.id
+    let s = reducer(base, {
+      type: 'saved/upsert',
+      saved: lunch({ categoryId: cat, installments: 10 }),
+    })
+    expect(parseAppData(JSON.parse(JSON.stringify(s)))).toEqual(s)
+    s = reducer(s, {
+      type: 'saved/update',
+      saved: { id: 's1', name: 'Laptop', description: '', type: 'out', installments: 3 },
+    })
+    expect(s.savedExpenses).toEqual([
+      { id: 's1', name: 'Laptop', description: '', type: 'out', installments: 3 },
+    ])
+  })
+
+  it('adds several movements at once', () => {
+    const base = seeded()
+    const tx = base.transactions[0]!
+    const s = reducer(base, {
+      type: 'tx/addMany',
+      txs: [
+        { ...tx, id: 'a', name: 'TV (1/2)' },
+        { ...tx, id: 'b', name: 'TV (2/2)' },
+      ],
+    })
+    expect(s.transactions.map((t) => t.id)).toEqual(['t1', 'a', 'b'])
+  })
+
   it('drops an unknown category key and keeps the category', () => {
     const s = seeded()
     const raw = JSON.parse(JSON.stringify(s))
@@ -131,6 +173,27 @@ describe('saved movements', () => {
       (d: AppData, c: string) => ({
         ...d,
         savedExpenses: [{ ...lunch({ categoryId: c }), type: 'x' }],
+      }),
+    ],
+    [
+      'one installment',
+      (d: AppData, c: string) => ({
+        ...d,
+        savedExpenses: [lunch({ categoryId: c, installments: 1 })],
+      }),
+    ],
+    [
+      'too many installments',
+      (d: AppData, c: string) => ({
+        ...d,
+        savedExpenses: [lunch({ categoryId: c, installments: 121 })],
+      }),
+    ],
+    [
+      'fractional installments',
+      (d: AppData, c: string) => ({
+        ...d,
+        savedExpenses: [lunch({ categoryId: c, installments: 2.5 })],
       }),
     ],
     [

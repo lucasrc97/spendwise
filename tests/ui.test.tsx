@@ -546,3 +546,158 @@ describe('Category names', () => {
     expect(screen.getByRole('textbox', { name: 'Nome da categoria Academia' })).toBeInTheDocument()
   })
 })
+
+describe('Installments', () => {
+  it('splits a total into monthly movements and can save the installment count', async () => {
+    const user = userEvent.setup()
+    const { api, state } = memoryApi(seeded())
+    const { container } = renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Add movement' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add movement' })
+
+    const count = within(dialog).getByLabelText('Installments')
+    expect(count).toHaveValue('1')
+    expect(count).toHaveAccessibleDescription('Use 1 for a single payment.')
+    await user.type(within(dialog).getByLabelText('Name'), 'Laptop')
+    await user.type(within(dialog).getByLabelText(/Amount/), '1000')
+    await user.clear(count)
+    await user.type(count, '3')
+    expect(within(dialog).getByLabelText(/Total amount/)).toHaveValue('1000')
+    expect(count).toHaveAccessibleDescription(
+      /^1 × R\$\s?333\.34 \+ 2 × R\$\s?333\.33\. One movement per month, starting on the chosen date\. Each one can be edited later/,
+    )
+    await expectNoAxeViolations(container)
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Save for next time' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Add movement' }))
+
+    expect(await screen.findByText('Added "Laptop" in 3 installments.')).toBeInTheDocument()
+    await waitFor(() => expect(state.saved?.transactions).toHaveLength(7))
+    const added = state.saved!.transactions.slice(4)
+    expect(added.map((t) => [t.name, t.amount])).toEqual([
+      ['Laptop (1/3)', 33334],
+      ['Laptop (2/3)', 33333],
+      ['Laptop (3/3)', 33333],
+    ])
+    const first = added[0]!.date
+    expect(added.map((t) => t.date)).toEqual([first, addMonths(first, 1), addMonths(first, 2)])
+    expect(state.saved?.savedExpenses).toEqual([
+      expect.objectContaining({ name: 'Laptop', amount: 100000, installments: 3 }),
+    ])
+  })
+
+  it('refuses an invalid count or an amount too small to split', async () => {
+    const user = userEvent.setup()
+    const { api } = memoryApi(seeded())
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Add movement' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add movement' })
+    await user.type(within(dialog).getByLabelText('Name'), 'Gum')
+    await user.type(within(dialog).getByLabelText(/Amount/), '0,02')
+    const count = within(dialog).getByLabelText('Installments')
+    await user.clear(count)
+    await user.type(count, '0')
+    await user.click(within(dialog).getByRole('button', { name: 'Add movement' }))
+    expect(count).toHaveAccessibleDescription(/Enter a whole number from 1 to 120\./)
+    expect(count).toHaveFocus()
+    await user.clear(count)
+    await user.type(count, '3')
+    await user.click(within(dialog).getByRole('button', { name: 'Add movement' }))
+    expect(count).toHaveAccessibleDescription(
+      /The amount is too small to split into 3 installments\./,
+    )
+    expect(screen.getByRole('dialog', { name: 'Add movement' })).toBeInTheDocument()
+  })
+
+  it('has no installments field when editing a movement', async () => {
+    const user = userEvent.setup()
+    const { api } = memoryApi(seeded())
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: /^Edit Groceries/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit movement' })
+    expect(within(dialog).queryByLabelText('Installments')).not.toBeInTheDocument()
+  })
+})
+
+describe('Editing saved movements', () => {
+  function withSaved(): AppData {
+    const data = seeded()
+    data.savedExpenses = [
+      {
+        id: 's1',
+        name: 'Rent',
+        description: 'Flat',
+        categoryId: data.categories[1]!.id,
+        type: 'out',
+        amount: 120000,
+      },
+      { id: 's2', name: 'Phone', description: '', type: 'out', amount: 5000 },
+    ]
+    return data
+  }
+
+  it('edits a saved movement and leaves fields empty', async () => {
+    const user = userEvent.setup()
+    const { api, state } = memoryApi(withSaved())
+    const { container } = renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    const section = screen.getByRole('region', { name: 'Saved movements' })
+    await user.click(within(section).getByRole('button', { name: 'Edit saved Rent' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit saved movement' })
+    await expectNoAxeViolations(container)
+
+    await user.clear(within(dialog).getByLabelText(/Total amount .*optional/))
+    await user.selectOptions(within(dialog).getByLabelText('Category (optional)'), 'None')
+    await user.clear(within(dialog).getByLabelText('Description (optional)'))
+    await user.type(within(dialog).getByLabelText('Installments (optional)'), '12')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(within(section).getByRole('status')).toHaveTextContent('Updated the saved "Rent".')
+    await waitFor(() =>
+      expect(state.saved?.savedExpenses[0]).toEqual({
+        id: 's1',
+        name: 'Rent',
+        description: '',
+        type: 'out',
+        installments: 12,
+      }),
+    )
+    const row = within(section).getByRole('row', { name: /Rent/ })
+    expect(within(row).getAllByText('Not set')).toHaveLength(2)
+    expect(within(row).getByText('12×')).toBeInTheDocument()
+  })
+
+  it('refuses a name another saved movement uses', async () => {
+    const user = userEvent.setup()
+    const { api } = memoryApi(withSaved())
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    await user.click(screen.getByRole('button', { name: 'Edit saved Rent' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit saved movement' })
+    const name = within(dialog).getByLabelText('Name')
+    await user.clear(name)
+    await user.type(name, ' phone ')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(name).toHaveAccessibleDescription('A saved movement with this name already exists.')
+  })
+
+  it('fills in only the fields a saved movement has', async () => {
+    const user = userEvent.setup()
+    const data = withSaved()
+    data.savedExpenses = [{ id: 's1', name: 'Rent', description: '', type: 'out', installments: 2 }]
+    const { api } = memoryApi(data)
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Add movement' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add movement' })
+    await user.type(within(dialog).getByLabelText(/Amount/), '50')
+    await user.type(within(dialog).getByLabelText('Description (optional)'), 'March')
+    await user.selectOptions(within(dialog).getByLabelText('Category'), 'Transport')
+    await user.type(within(dialog).getByLabelText('Name'), 're')
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('Rent')
+    expect(within(dialog).getByLabelText(/Total amount/)).toHaveValue('50')
+    expect(within(dialog).getByLabelText('Description (optional)')).toHaveValue('March')
+    expect(within(dialog).getByLabelText('Category')).toHaveDisplayValue('Transport')
+    expect(within(dialog).getByLabelText('Installments')).toHaveValue('2')
+  })
+})

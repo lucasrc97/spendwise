@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { Category, FlowType, Period, Transaction, Wallet } from '@shared/types'
+import type { Category, FlowType, Period, SavedExpense, Transaction, Wallet } from '@shared/types'
 import { useStore } from '../state/store'
 import {
   balanceUntil,
@@ -64,17 +64,23 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
   const orphanCount = walletTxs.filter((t) => !periods.some((p) => isInPeriod(t, p))).length
   const close = () => setModal(null)
 
-  function saveTx(tx: Transaction, newCategory: Category | undefined, save: boolean) {
+  function saveTx(
+    txs: Transaction[],
+    newCategory: Category | undefined,
+    saved: Omit<SavedExpense, 'id'> | null,
+  ) {
+    const tx = txs[0]
+    if (!tx) return
     if (newCategory) dispatch({ type: 'category/add', category: newCategory })
+    if (saved) dispatch({ type: 'saved/upsert', saved: { id: newId(), ...saved } })
+    if (txs.length > 1) {
+      dispatch({ type: 'tx/addMany', txs })
+      // The first installment is "Name (1/n)"; the notice names the purchase itself.
+      setNotice(t.wallet.addedInstallments(tx.name.replace(/ \(1\/\d+\)$/, ''), txs.length))
+      return
+    }
     const editing = data.transactions.some((t) => t.id === tx.id)
     dispatch({ type: editing ? 'tx/update' : 'tx/add', tx })
-    if (save) {
-      const { name, description, categoryId, type, amount } = tx
-      dispatch({
-        type: 'saved/upsert',
-        saved: { id: newId(), name, description, categoryId, type, amount },
-      })
-    }
     if (period && !isInPeriod(tx, period)) {
       setNotice(t.wallet.savedOutside(tx.name, formatDate(tx.date)))
     } else {

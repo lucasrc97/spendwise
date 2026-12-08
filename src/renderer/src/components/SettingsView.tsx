@@ -10,6 +10,7 @@ import { seriesColor } from '../lib/palette'
 import { useTheme } from '../lib/themeContext'
 import { newId } from '../lib/id'
 import { ConfirmDialog } from './Dialog'
+import { SavedExpenseForm } from './SavedExpenseForm'
 import { Field } from './Field'
 import { Segmented } from './Segmented'
 import { useI18n } from '../i18n'
@@ -453,6 +454,13 @@ function SavedExpenses() {
   const { currency } = data.settings
   const [msg, setMsg] = useState('')
   const [toDelete, setToDelete] = useState<SavedExpense | null>(null)
+  const [toEdit, setToEdit] = useState<SavedExpense | null>(null)
+  const notSet = (
+    <>
+      <span aria-hidden="true">—</span>
+      <span className="visually-hidden">{t.settings.notSet}</span>
+    </>
+  )
   const sorted = [...data.savedExpenses].sort((a, b) => a.name.localeCompare(b.name))
 
   return (
@@ -473,6 +481,9 @@ function SavedExpenses() {
                 <th scope="col" className="right">
                   {t.common.amount}
                 </th>
+                <th scope="col" className="right">
+                  {t.txForm.installments}
+                </th>
                 <th scope="col">
                   <span className="visually-hidden">{t.common.actions}</span>
                 </th>
@@ -487,21 +498,38 @@ function SavedExpenses() {
                   </td>
                   <td>{x.type === 'out' ? t.txTable.expense : t.txTable.income}</td>
                   <td>
-                    {data.categories.find((c) => c.id === x.categoryId)?.name ??
-                      t.common.unknownCategory}
+                    {x.categoryId === undefined
+                      ? notSet
+                      : (data.categories.find((c) => c.id === x.categoryId)?.name ??
+                        t.common.unknownCategory)}
                   </td>
-                  <td className={`right num ${x.type === 'in' ? 'income' : 'expense'}`}>
-                    {formatSigned(x.type === 'in' ? x.amount : -x.amount, currency)}
-                  </td>
+                  {x.amount === undefined ? (
+                    <td className="right">{notSet}</td>
+                  ) : (
+                    <td className={`right num ${x.type === 'in' ? 'income' : 'expense'}`}>
+                      {formatSigned(x.type === 'in' ? x.amount : -x.amount, currency)}
+                    </td>
+                  )}
+                  <td className="right num">{x.installments ? `${x.installments}×` : notSet}</td>
                   <td>
-                    <button
-                      type="button"
-                      className="btn btn-small btn-danger"
-                      aria-label={t.settings.deleteSavedNamed(x.name)}
-                      onClick={() => setToDelete(x)}
-                    >
-                      {t.common.delete}
-                    </button>
+                    <div className="row actions">
+                      <button
+                        type="button"
+                        className="btn btn-small"
+                        aria-label={t.settings.editSavedNamed(x.name)}
+                        onClick={() => setToEdit(x)}
+                      >
+                        {t.common.edit}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-small btn-danger"
+                        aria-label={t.settings.deleteSavedNamed(x.name)}
+                        onClick={() => setToDelete(x)}
+                      >
+                        {t.common.delete}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -512,6 +540,25 @@ function SavedExpenses() {
       <p role="status" className="small">
         {msg}
       </p>
+      {toEdit && (
+        <SavedExpenseForm
+          saved={toEdit}
+          categories={data.categories}
+          currency={currency}
+          isNameTaken={(n) =>
+            data.savedExpenses.some(
+              (o) =>
+                o.id !== toEdit.id &&
+                o.name.trim().toLocaleLowerCase() === n.trim().toLocaleLowerCase(),
+            )
+          }
+          onSubmit={(next) => {
+            dispatch({ type: 'saved/update', saved: next })
+            setMsg(t.settings.savedUpdated(next.name))
+          }}
+          onClose={() => setToEdit(null)}
+        />
+      )}
       {toDelete && (
         <ConfirmDialog
           title={t.settings.deleteSavedTitle}
