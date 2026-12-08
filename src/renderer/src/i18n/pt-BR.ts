@@ -98,7 +98,11 @@ export const ptBR: Messages = {
     periodDetails: 'Detalhes do período',
     addMovement: 'Adicionar movimentação',
     added: (name: string) => `"${name}" adicionada.`,
-    addedInstallments: (name: string, n: number) => `"${name}" adicionada em ${n} parcelas.`,
+    addedInstallments: (name: string, n: number) =>
+      `"${name}" (1/${n}) adicionada. As outras parcelas vão aparecer em Pendências.`,
+    addedRepeat: (name: string) =>
+      `"${name}" adicionada. Vai aparecer em Pendências todo mês até você parar.`,
+    pendingTab: (n: number) => (n ? `Pendências (${n})` : 'Pendências'),
     updated: (name: string) => `"${name}" atualizada.`,
     deleted: (name: string) => `"${name}" excluída.`,
     deletePeriodTitle: 'Excluir período?',
@@ -107,6 +111,43 @@ export const ptBR: Messages = {
     deleteTxTitle: 'Excluir movimentação?',
     deleteTxMessage: (name: string, amount: string) => `"${name}" (${amount}) será excluída.`,
     deleteTx: 'Excluir movimentação',
+  },
+
+  pending: {
+    title: 'Pendências deste período',
+    empty: 'Nenhuma pendência neste período.',
+    due: (date: string) => `Marcada para ${date}`,
+    overdue: 'Atrasada',
+    monthly: 'Todo mês',
+    addOnFirstDay: (date: string) => `Adicionar no 1º dia (${date})`,
+    addOnDue: (date: string) => `Adicionar na data marcada (${date})`,
+    addOnFirstDayLabel: (name: string, date: string) => `Adicionar ${name} no 1º dia, ${date}`,
+    addOnDueLabel: (name: string, date: string) => `Adicionar ${name} na data marcada, ${date}`,
+    added: (name: string, date: string) => `"${name}" adicionada em ${date}.`,
+    plansTitle: 'Cobranças ativas',
+    plansEmpty:
+      'Nenhuma cobrança ativa. Use Parcelas ou "Repetir todo mês" ao adicionar uma movimentação.',
+    plansCaption: 'Parcelamentos e cobranças mensais ativos',
+    kind: 'Tipo',
+    installmentsOf: (n: number) => `${n} parcelas`,
+    progress: 'Adicionadas',
+    progressOf: (added: number, count: number) => `${added} de ${count}`,
+    next: 'Próxima',
+    payOff: 'Quitar',
+    payOffLabel: (name: string) => `Quitar as parcelas restantes de ${name}`,
+    stop: 'Parar',
+    stopLabel: (name: string) => `Parar a cobrança ${name}`,
+    stopTitle: 'Parar esta cobrança?',
+    stopMessage: (name: string) =>
+      `A cobrança "${name}" será cancelada e deixará de aparecer em Pendências. As movimentações já adicionadas continuam como estão.`,
+    stopConfirm: 'Parar cobrança',
+    stopped: (name: string) => `A cobrança "${name}" foi parada.`,
+    payOffTitle: 'Quitar parcelas restantes',
+    payOffText: (n: number, total: string) =>
+      `Adiciona ${n === 1 ? 'a parcela restante' : `as ${n} parcelas restantes`} (${total}) na data abaixo.`,
+    payOffConfirm: 'Adicionar parcelas',
+    paidOff: (name: string, n: number) =>
+      `${n === 1 ? 'A parcela restante' : `As ${n} parcelas restantes`} de "${name}" ${n === 1 ? 'foi adicionada' : 'foram adicionadas'}.`,
   },
 
   periodForm: {
@@ -162,7 +203,10 @@ export const ptBR: Messages = {
     installmentsSplit: (count: number, first: string, rest: string) =>
       first === rest ? `${count} × ${rest}` : `1 × ${first} + ${count - 1} × ${rest}`,
     installmentsDates:
-      'Com 2 ou mais parcelas, é criada uma movimentação por mês a partir da data escolhida. Cada uma pode ser editada depois, por exemplo para antecipar.',
+      'Com 2 ou mais parcelas, a 1ª entra agora e cada uma das outras aparece em Pendências no seu mês, para você adicionar quando pagar.',
+    repeat: 'Repetir todo mês',
+    repeatHint: 'Entra agora e aparece em Pendências todo mês até você parar.',
+    installmentsWithRepeat: 'Não é usado com "Repetir todo mês".',
     inInstallments: (n: number) => `em ${n}x`,
   },
 

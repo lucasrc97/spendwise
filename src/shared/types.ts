@@ -43,6 +43,35 @@ export interface Transaction {
   /** Amount in minor units (cents), always positive. */
   amount: number
   date: IsoDate
+  /** Set on a movement added from a plan (installments or a monthly charge). */
+  planId?: string
+  /** Which occurrence of the plan it is, from 0 (the first installment or month). */
+  occurrence?: number
+}
+
+export type PlanKind = 'installments' | 'repeat'
+
+/**
+ * Installments or a monthly charge. Occurrence k is due the same day k months after
+ * `start` (clamped to short months). The first is added when the plan is created; the
+ * others show as pending in the period of their date until added or the plan is cancelled.
+ */
+export interface Plan {
+  id: string
+  walletId: string
+  /** Movement name without the "(k/n)" suffix. */
+  name: string
+  description: string
+  categoryId: string
+  type: FlowType
+  kind: PlanKind
+  /** Installments: the total, split in whole cents. Repeat: the amount of each month. */
+  amount: number
+  /** Installments only: how many, 2 or more. */
+  count?: number
+  start: IsoDate
+  /** A cancelled plan shows no more pending occurrences. */
+  cancelled?: boolean
 }
 
 /**
@@ -78,6 +107,8 @@ export interface AppData {
   transactions: Transaction[]
   /** Added in 0.3.0; files without it load with an empty list. */
   savedExpenses: SavedExpense[]
+  /** Added in 0.4.0; files without it load with an empty list. */
+  plans: Plan[]
 }
 
 export interface LoadResult {

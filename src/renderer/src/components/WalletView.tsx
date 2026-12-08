@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { Category, FlowType, Period, SavedExpense, Transaction, Wallet } from '@shared/types'
+import type { FlowType, Period, Transaction, Wallet } from '@shared/types'
 import { useStore } from '../state/store'
 import {
   balanceUntil,
@@ -21,7 +21,9 @@ import { Field } from './Field'
 import { PeriodForm } from './PeriodForm'
 import { Segmented } from './Segmented'
 import { Tabs } from './Tabs'
-import { TransactionForm } from './TransactionForm'
+import { TransactionForm, type TransactionResult } from './TransactionForm'
+import { PendingPanel } from './PendingPanel'
+import { pendingInPeriod } from '../lib/plans'
 import { TransactionTable } from './TransactionTable'
 import { WalletForm } from './WalletForm'
 import { useI18n } from '../i18n'
@@ -44,7 +46,7 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
   const { currency } = data.settings
   const today = todayIso()
   const [view, setView] = useState<'period' | 'compare'>('period')
-  const [tab, setTab] = useState<'movements' | 'chart'>('movements')
+  const [tab, setTab] = useState<'movements' | 'pending' | 'chart'>('movements')
   const [flow, setFlow] = useState<FlowType>('out')
   const [chosenId, setChosenId] = useState<string>()
   const [modal, setModal] = useState<Modal | null>(null)
@@ -66,19 +68,16 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
   const orphanCount = walletTxs.filter((t) => !periods.some((p) => isInPeriod(t, p))).length
   const close = () => setModal(null)
 
-  function saveTx(
-    txs: Transaction[],
-    newCategory: Category | undefined,
-    saved: Omit<SavedExpense, 'id'> | null,
-  ) {
-    const tx = txs[0]
-    if (!tx) return
+  function saveTx({ tx, plan, newCategory, saved }: TransactionResult) {
     if (newCategory) dispatch({ type: 'category/add', category: newCategory })
     if (saved) dispatch({ type: 'saved/upsert', saved: { id: newId(), ...saved } })
-    if (txs.length > 1) {
-      dispatch({ type: 'tx/addMany', txs })
-      // The first installment is "Name (1/n)"; the notice names the purchase itself.
-      setNotice(t.wallet.addedInstallments(tx.name.replace(/ \(1\/\d+\)$/, ''), txs.length))
+    if (plan) {
+      dispatch({ type: 'plan/add', plan, first: tx })
+      setNotice(
+        plan.kind === 'repeat'
+          ? t.wallet.addedRepeat(plan.name)
+          : t.wallet.addedInstallments(plan.name, plan.count ?? 0),
+      )
       return
     }
     const editing = data.transactions.some((t) => t.id === tx.id)
@@ -233,16 +232,28 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
                   </div>
                 </section>
 
+                {/* One reserved notice line for every tab, so a notice never moves the page. */}
+                <p role="status" className="small muted status-line">
+                  {notice}
+                </p>
                 <Tabs
                   label={t.wallet.periodDetails}
                   tabs={[
                     { value: 'movements', label: t.wallet.movements },
+                    {
+                      value: 'pending',
+                      label: t.wallet.pendingTab(
+                        pendingInPeriod(data.plans, walletTxs, period).length,
+                      ),
+                    },
                     { value: 'chart', label: t.wallet.chartTab },
                   ]}
                   value={tab}
                   onChange={setTab}
                 >
-                  {tab === 'chart' ? (
+                  {tab === 'pending' ? (
+                    <PendingPanel period={period} onNotice={setNotice} />
+                  ) : tab === 'chart' ? (
                     <section className="stack" aria-labelledby="chart-title">
                       <div className="card-header">
                         <h2 id="chart-title">{t.wallet.byCategory(flow)}</h2>
@@ -281,9 +292,6 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
                           {t.wallet.addMovement}
                         </button>
                       </div>
-                      <p role="status" className="small muted status-line">
-                        {notice}
-                      </p>
                       <TransactionTable
                         txs={periodTxs}
                         categories={data.categories}

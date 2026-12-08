@@ -99,7 +99,11 @@ export const en = {
     periodDetails: 'Period details',
     addMovement: 'Add movement',
     added: (name: string) => `Added "${name}".`,
-    addedInstallments: (name: string, n: number) => `Added "${name}" in ${n} installments.`,
+    addedInstallments: (name: string, n: number) =>
+      `Added "${name}" (1/${n}). The other installments will show in Pending.`,
+    addedRepeat: (name: string) =>
+      `Added "${name}". It will show in Pending every month until you stop it.`,
+    pendingTab: (n: number) => (n ? `Pending (${n})` : 'Pending'),
     updated: (name: string) => `Updated "${name}".`,
     deleted: (name: string) => `Deleted "${name}".`,
     deletePeriodTitle: 'Delete period?',
@@ -108,6 +112,43 @@ export const en = {
     deleteTxTitle: 'Delete movement?',
     deleteTxMessage: (name: string, amount: string) => `"${name}" (${amount}) will be deleted.`,
     deleteTx: 'Delete movement',
+  },
+
+  pending: {
+    title: 'Pending in this period',
+    empty: 'Nothing pending in this period.',
+    due: (date: string) => `Due ${date}`,
+    overdue: 'Overdue',
+    monthly: 'Every month',
+    addOnFirstDay: (date: string) => `Add on the first day (${date})`,
+    addOnDue: (date: string) => `Add on the due date (${date})`,
+    addOnFirstDayLabel: (name: string, date: string) => `Add ${name} on the first day, ${date}`,
+    addOnDueLabel: (name: string, date: string) => `Add ${name} on the due date, ${date}`,
+    added: (name: string, date: string) => `Added "${name}" on ${date}.`,
+    plansTitle: 'Active charges',
+    plansEmpty:
+      'No active charges. Use Installments or "Repeat every month" when adding a movement.',
+    plansCaption: 'Active installments and monthly charges',
+    kind: 'Kind',
+    installmentsOf: (n: number) => `${n} installments`,
+    progress: 'Added',
+    progressOf: (added: number, count: number) => `${added} of ${count}`,
+    next: 'Next due',
+    payOff: 'Pay off',
+    payOffLabel: (name: string) => `Pay off the remaining installments of ${name}`,
+    stop: 'Stop',
+    stopLabel: (name: string) => `Stop charge ${name}`,
+    stopTitle: 'Stop this charge?',
+    stopMessage: (name: string) =>
+      `The charge "${name}" will be cancelled and no longer show in Pending. Movements already added stay as they are.`,
+    stopConfirm: 'Stop charge',
+    stopped: (name: string) => `Stopped the charge "${name}".`,
+    payOffTitle: 'Pay off remaining installments',
+    payOffText: (n: number, total: string) =>
+      `Adds the ${n} remaining ${n === 1 ? 'installment' : 'installments'} (${total}) on the date below.`,
+    payOffConfirm: 'Add installments',
+    paidOff: (name: string, n: number) =>
+      `Added the ${n} remaining ${n === 1 ? 'installment' : 'installments'} of "${name}".`,
   },
 
   periodForm: {
@@ -163,7 +204,10 @@ export const en = {
     installmentsSplit: (count: number, first: string, rest: string) =>
       first === rest ? `${count} × ${rest}` : `1 × ${first} + ${count - 1} × ${rest}`,
     installmentsDates:
-      'With 2 or more installments, one movement is added per month from the chosen date. Each one can be edited later, for example to pay early.',
+      'With 2 or more installments, the first is added now and each of the others shows in Pending in its month, to add when you pay it.',
+    repeat: 'Repeat every month',
+    repeatHint: 'Added now, then shown in Pending every month until you stop it.',
+    installmentsWithRepeat: 'Not used with "Repeat every month".',
     inInstallments: (n: number) => `in ${n} installments`,
   },
 

@@ -1,6 +1,3 @@
-import type { IsoDate } from '@shared/types'
-import { addMonths } from './dates'
-
 /**
  * Splits a total into `count` installments of whole minor units. The cents that do not
  * divide evenly go to the first installment (1000 in 3 -> 334, 333, 333).
@@ -12,12 +9,6 @@ export function splitAmount(total: number, count: number): number[] | null {
   const base = Math.floor(total / count)
   const rest = total - base * count
   return Array.from({ length: count }, (_, i) => (i === 0 ? base + rest : base))
-}
-
-/** Suggested dates: the chosen day, then the same day of each next month (clamped). */
-export function installmentDates(first: IsoDate, count: number): IsoDate[] {
-  // Counted from the first date each time, so Jan 31 gives Feb 28 then Mar 31.
-  return Array.from({ length: count }, (_, i) => addMonths(first, i))
 }
 
 /** "Laptop (2/3)", shortened so the whole name fits in `max` characters. */

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  installmentDates,
   installmentName,
   parseInstallments,
   splitAmount,
@@ -31,18 +30,6 @@ describe('splitAmount', () => {
     expect(splitAmount(2, 3)).toBeNull()
     expect(splitAmount(100, 0)).toBeNull()
     expect(splitAmount(1.5, 1)).toBeNull()
-  })
-})
-
-describe('installmentDates', () => {
-  it('keeps the day of the month, clamped to short months, across years', () => {
-    expect(installmentDates('2026-11-30', 4)).toEqual([
-      '2026-11-30',
-      '2026-12-30',
-      '2027-01-30',
-      '2027-02-28',
-    ])
-    expect(installmentDates('2027-01-31', 3)).toEqual(['2027-01-31', '2027-02-28', '2027-03-31'])
   })
 })
 

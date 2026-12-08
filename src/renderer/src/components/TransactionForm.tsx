@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import type { Category, FlowType, Period, SavedExpense, Transaction } from '@shared/types'
+import type { Category, FlowType, Period, Plan, SavedExpense, Transaction } from '@shared/types'
 import { isIsoDate, MAX_INSTALLMENTS, PALETTE_SIZE } from '@shared/validate'
 import {
   centsToInput,
@@ -11,12 +11,8 @@ import {
 import { useFocusFirstInvalid } from '../lib/useFocusFirstInvalid'
 import { formatRange } from '../lib/dates'
 import { newId } from '../lib/id'
-import {
-  installmentDates,
-  installmentName,
-  parseInstallments,
-  splitAmount,
-} from '../lib/installments'
+import { parseInstallments, splitAmount } from '../lib/installments'
+import { occurrenceTx } from '../lib/plans'
 import { Dialog } from './Dialog'
 import { Field } from './Field'
 import { Segmented } from './Segmented'
@@ -54,16 +50,18 @@ interface Props {
    * would vanish from the period's table. With installments, only the first is checked.
    */
   period?: Period
-  /**
-   * One movement, or one per installment. `saved` is set when the movement should also be
-   * kept for next time (with its total amount and installment count).
-   */
-  onSubmit: (
-    txs: Transaction[],
-    newCategory: Category | undefined,
-    saved: Omit<SavedExpense, 'id'> | null,
-  ) => void
+  onSubmit: (result: TransactionResult) => void
   onClose: () => void
+}
+
+export interface TransactionResult {
+  /** The movement; for a new plan, its first occurrence. */
+  tx: Transaction
+  /** Set when the movement starts installments or a monthly charge. */
+  plan: Plan | null
+  newCategory: Category | undefined
+  /** Set when the movement should also be kept for next time. */
+  saved: Omit<SavedExpense, 'id'> | null
 }
 
 interface Errors {
@@ -99,6 +97,7 @@ export function TransactionForm({
   const [date, setDate] = useState(initial?.date ?? defaultDate)
   // Only when adding: an edited movement is always one movement.
   const [installments, setInstallments] = useState('1')
+  const [repeat, setRepeat] = useState(false)
   const [saveIt, setSaveIt] = useState(false)
   const [errors, setErrors] = useState<Errors>({})
   // Suggestions: only when adding, so editing never overwrites a movement by accident.
@@ -113,7 +112,8 @@ export function TransactionForm({
   const formRef = useRef<HTMLFormElement>(null)
   useFocusFirstInvalid(formRef, errors)
   const preview = amount.trim() ? parseAmount(amount, digits) : null
-  const count = initial ? 1 : parseInstallments(installments, MAX_INSTALLMENTS)
+  // A monthly charge is never split, so the installments field is not used with it.
+  const count = initial || repeat ? 1 : parseInstallments(installments, MAX_INSTALLMENTS)
   const split = preview !== null && count !== null && count > 1 ? splitAmount(preview, count) : null
 
   function fillFrom(x: SavedExpense) {
@@ -201,30 +201,32 @@ export function TransactionForm({
     setErrors(next)
     if (Object.keys(next).length || cents === null || count === null || !parts) return
     const desc = description.trim()
-    const txs: Transaction[] =
-      count === 1
-        ? [
-            {
-              id: initial?.id ?? newId(),
-              walletId,
-              name: trimmedName,
-              description: desc,
-              categoryId: finalCategoryId,
-              type,
-              amount: cents,
-              date,
-            },
-          ]
-        : installmentDates(date, count).map((d, i) => ({
-            id: newId(),
-            walletId,
-            name: installmentName(trimmedName, i, count),
-            description: desc,
-            categoryId: finalCategoryId,
-            type,
-            amount: parts[i] as number,
-            date: d,
-          }))
+    const base = {
+      walletId,
+      name: trimmedName,
+      description: desc,
+      categoryId: finalCategoryId,
+      type,
+    }
+    const plan: Plan | null =
+      count > 1
+        ? { id: newId(), ...base, kind: 'installments', amount: cents, count, start: date }
+        : repeat
+          ? { id: newId(), ...base, kind: 'repeat', amount: cents, start: date }
+          : null
+    const tx: Transaction = plan
+      ? occurrenceTx(plan, 0, date)
+      : {
+          id: initial?.id ?? newId(),
+          ...base,
+          amount: cents,
+          date,
+          // An edited plan movement stays linked to its occurrence.
+          ...(initial?.planId !== undefined && {
+            planId: initial.planId,
+            occurrence: initial.occurrence,
+          }),
+        }
     const saved = saveIt
       ? {
           name: trimmedName,
@@ -235,7 +237,7 @@ export function TransactionForm({
           ...(count > 1 && { installments: count }),
         }
       : null
-    onSubmit(txs, newCategory, saved)
+    onSubmit({ tx, plan, newCategory, saved })
     onClose()
   }
 
@@ -354,13 +356,15 @@ export function TransactionForm({
               label={t.txForm.installments}
               error={errors.installments}
               hint={
-                split
-                  ? t.txForm.installmentsSplit(
-                      split.length,
-                      formatMoney(split[0] as number, currency),
-                      formatMoney(split[split.length - 1] as number, currency),
-                    )
-                  : t.txForm.installmentsHint
+                repeat
+                  ? t.txForm.installmentsWithRepeat
+                  : split
+                    ? t.txForm.installmentsSplit(
+                        split.length,
+                        formatMoney(split[0] as number, currency),
+                        formatMoney(split[split.length - 1] as number, currency),
+                      )
+                    : t.txForm.installmentsHint
               }
             >
               {(p) => (
@@ -370,6 +374,7 @@ export function TransactionForm({
                   inputMode="numeric"
                   value={installments}
                   maxLength={3}
+                  disabled={repeat}
                   onChange={(e) => setInstallments(e.target.value)}
                 />
               )}
@@ -421,7 +426,15 @@ export function TransactionForm({
             </Field>
           </div>
           {/* Beside the new category slot, so that row is never empty. */}
-          {!initial && <p className="small muted">{t.txForm.installmentsDates}</p>}
+          {!initial && (
+            <CheckField
+              label={t.txForm.repeat}
+              hint={t.txForm.repeatHint}
+              checked={repeat}
+              onChange={setRepeat}
+            />
+          )}
+          {!initial && <p className="small muted span-all">{t.txForm.installmentsDates}</p>}
           <Field label={t.txForm.descriptionOptional} className="span-all">
             {(p) => (
               <textarea
@@ -433,7 +446,9 @@ export function TransactionForm({
               />
             )}
           </Field>
-          <SaveForLater
+          <CheckField
+            label={t.txForm.saveForLater}
+            className="span-all"
             checked={saveIt}
             onChange={setSaveIt}
             hint={
@@ -456,19 +471,23 @@ export function TransactionForm({
   )
 }
 
-function SaveForLater({
+/** A checkbox with a hint kept on two reserved lines. */
+function CheckField({
+  label,
+  hint,
   checked,
   onChange,
-  hint,
+  className,
 }: {
+  label: string
+  hint: string
   checked: boolean
   onChange: (v: boolean) => void
-  hint: string
+  className?: string
 }) {
-  const { t } = useI18n()
   const hintId = useId()
   return (
-    <div className="field span-all">
+    <div className={`field ${className ?? ''}`}>
       <label className="check">
         <input
           type="checkbox"
@@ -476,7 +495,7 @@ function SaveForLater({
           aria-describedby={hintId}
           onChange={(e) => onChange(e.target.checked)}
         />
-        {t.txForm.saveForLater}
+        {label}
       </label>
       <span id={hintId} className="field-msg field-hint field-msg-2">
         {hint}
