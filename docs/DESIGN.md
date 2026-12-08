@@ -128,7 +128,9 @@ English and Brazilian Portuguese, sentence case. Terms: **Wallet** / **Carteira*
 **Period** / **Período** (with open and close dates), **Movement** / **Movimentação**
 (an income or expense entry), **Income** / **Entrada**, **Expense** / **Saída**,
 **Category** / **Categoria**, **Installments** / **Parcelas** (shown as "Laptop (1/3)" and
-"12×"; never called due dates, since the user may pay early). Buttons start with a verb ("Add movement" / "Adicionar
+"12×"), **Repeat every month** / **Repetir todo mês**, **Pending** / **Pendências**, **Due** /
+**Marcada para**, **Overdue** / **Atrasada**, **Stop charge** / **Parar cobrança** (not "Cancel",
+so it is not confused with the dialog's Cancel button), **Pay off** / **Quitar**. Buttons start with a verb ("Add movement" / "Adicionar
 movimentação", "Save" / "Salvar", "Delete wallet" / "Excluir carteira"). Language names
 are shown in their own language ("English", "Português (Brasil)"). One exception to the
 verb rule, by the owner's request: the "Restart required" dialog confirms with **OK**.
@@ -196,6 +198,9 @@ components:
   tab-selected:
     textColor: '{colors.light.on-surface}'
     indicator: 3px bottom bar in '{colors.light.primary}'
+  pending-item:
+    layout: name and due line with the signed amount on the first line; add buttons on the second
+    overdue: '{colors.warning}' bold "Overdue" / "Atrasada"
   combobox-list:
     backgroundColor: '{colors.light.surface}'
     rounded: '{rounded.md}'
