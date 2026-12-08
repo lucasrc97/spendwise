@@ -48,6 +48,7 @@ movements (income/expense) by category and pie charts per period and across peri
 - All saved or imported data passes `parseAppData` (in the main process too) before use: shape, unique ids, existing references, no overlapping periods.
 - UI text lives in `src/renderer/src/i18n` (`en.ts` defines the keys; every language implements `Messages`). Components read it with `useI18n()`; never hardcode user-facing text. Native dialogs in the main process use `src/main/messages.ts`.
 - Numbers, dates and the native date picker share one locale: `en` = en-US, `pt-BR` = pt-BR. The main process reads the language before startup and passes it as Chromium's `--lang`, so a language change needs a restart: choosing another language opens a "Restart required" dialog; OK saves and restarts, Cancel keeps the current language.
+- Stable layout: messages, notices and optional fields never push the screen (rules in `docs/DESIGN.md`, "Stable layout"). `Field` always keeps its message line unless `noMessage` is set; inline buttons go in its `trailing` slot. The wallet's movements and chart are tabs (`Tabs`, ARIA tabs pattern).
 - Layout: only `.sidebar` and `.content` scroll (the page never does); both are `position: relative` so screen-reader-only text stays inside them.
 - Amounts allow only the decimals the currency has.
 

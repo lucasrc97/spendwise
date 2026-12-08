@@ -100,6 +100,16 @@ System font stack. `figure-lg` for summary tiles; numbers use tabular figures.
 Sidebar (wallets, settings) beside the content from 720px; below 720px the sidebar
 stacks above the content. Content max width 1100px.
 
+**Stable layout.** Nothing that appears after an action may push the rest of the screen:
+
+- Every field keeps one message line (two for fields side by side in a form) even when empty;
+  an error replaces the hint in that line. A control that never has a message opts out.
+- Notices ("Added …") and section errors have a reserved line (`.status-line`).
+- Dialogs sit `spacing.xl` from the top, not centered, and scroll inside past the window height.
+- Optional fields that appear on a choice (new category) keep their place while hidden.
+- Pop-up lists (saved-movement suggestions) float over the form.
+- Alternative views of the same data (movements and chart) are tabs, not stacked sections.
+
 ## Elevation & Depth
 
 Flat: cards are `surface` on `background` with a 1px `border`. No shadows except dialogs.
@@ -179,6 +189,13 @@ components:
   empty-state:
     textColor: '{colors.light.on-surface-muted}'
     padding: 24px
+  tabs:
+    typography: '{typography.label-md}'
+    textColor: '{colors.light.on-surface-muted}'
+    padding: 8px 16px
+  tab-selected:
+    textColor: '{colors.light.on-surface}'
+    indicator: 3px bottom bar in '{colors.light.primary}'
   combobox-list:
     backgroundColor: '{colors.light.surface}'
     rounded: '{rounded.md}'
