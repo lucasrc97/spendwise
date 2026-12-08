@@ -44,7 +44,7 @@ export function TransactionTable({ txs, categories, currency, onEdit, onDelete }
         </thead>
         <tbody>
           {txs.map((tx) => {
-            const cat = byId.get(tx.categoryId)
+            const cat = tx.categoryId !== undefined ? byId.get(tx.categoryId) : undefined
             return (
               <tr key={tx.id}>
                 <td className="num">{formatDate(tx.date)}</td>
@@ -59,7 +59,7 @@ export function TransactionTable({ txs, categories, currency, onEdit, onDelete }
                       style={{ background: categoryColor(cat, theme) }}
                       aria-hidden="true"
                     />
-                    {cat?.name ?? t.common.unknownCategory}
+                    {cat?.name ?? t.common.noCategory}
                   </span>
                 </td>
                 <td className="hide-narrow">

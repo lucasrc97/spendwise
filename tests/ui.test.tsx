@@ -5,6 +5,7 @@ import axe from 'axe-core'
 import { App } from '../src/renderer/src/App'
 import { StoreProvider } from '../src/renderer/src/state/store'
 import type { AppData, SpendwiseApi } from '../src/shared/types'
+import type { OfxEntry } from '../src/shared/ofx'
 import { initialData } from '../src/renderer/src/state/reducer'
 import { todayIso, addDays, startOfMonth, addMonths } from '../src/renderer/src/lib/dates'
 
@@ -1226,5 +1227,101 @@ describe('Category details', () => {
     ).not.toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(screen.getByRole('textbox', { name: 'Name of category Food' })).toBeInTheDocument()
+  })
+})
+
+describe('Importing a bank statement (OFX)', () => {
+  /** A statement read by the main process: only date, name, amount and direction. */
+  function withStatement(data: AppData, entries: OfxEntry[]) {
+    const mem = memoryApi(data)
+    mem.api.openOfx = async () => ({
+      status: 'ok',
+      statement: { currency: 'BRL', entries, skipped: 1 },
+    })
+    return mem
+  }
+
+  it('previews the lines, then adds them as plain movements with no category', async () => {
+    const user = userEvent.setup()
+    const data = seeded()
+    const current = data.periods[1]!
+    // One line in the current period, one already in the wallet, one in a month with no period.
+    const before = addDays(data.periods[0]!.start, -10)
+    const entries: OfxEntry[] = [
+      { date: current.start, name: 'Bakery', amount: '12.30', type: 'out' },
+      { date: current.start, name: 'groceries', amount: '150.00', type: 'out' },
+      { date: before, name: 'Refund', amount: '20', type: 'in' },
+    ]
+    const { api, state } = withStatement(data, entries)
+    const { container } = renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Import OFX' }))
+    const dialog = screen.getByRole('dialog', { name: 'Import bank statement' })
+    expect(dialog).toHaveAccessibleDescription(
+      expect.stringContaining(
+        '2 new movements and 1 already in this wallet is left out. 1 line was ignored',
+      ),
+    )
+    expect(dialog).toHaveAccessibleDescription(expect.stringContaining('A period is created'))
+    const preview = within(dialog).getByRole('table', { name: 'Movements in the statement' })
+    expect(within(preview).getAllByRole('row')).toHaveLength(4)
+    expect(within(preview).getByText('Already in the wallet')).toBeInTheDocument()
+    await expectNoAxeViolations(container)
+
+    await user.click(within(dialog).getByRole('button', { name: 'Import 2 movements' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText('Imported 2 movements and created 1 period.')).toBeInTheDocument()
+    await waitFor(() => expect(state.saved?.transactions).toHaveLength(6))
+    const bakery = state.saved!.transactions.find((t) => t.name === 'Bakery')!
+    expect(bakery).toMatchObject({
+      amount: 1230,
+      type: 'out',
+      description: '',
+      date: current.start,
+    })
+    expect(bakery).not.toHaveProperty('categoryId')
+    expect(state.saved!.savedExpenses).toEqual([])
+    expect(state.saved!.plans).toEqual([])
+    expect(state.saved!.periods).toHaveLength(3)
+
+    // The view moved to the newest imported movement's period: the current one.
+    const table = screen.getByRole('table', { name: /Movements in this period/ })
+    const row = within(table).getByText('Bakery').closest('tr')!
+    expect(within(row).getByText('No category')).toBeInTheDocument()
+
+    // Editing keeps "No category" until one is chosen.
+    await user.click(within(row).getByRole('button', { name: /^Edit Bakery/ }))
+    const form = screen.getByRole('dialog', { name: 'Edit movement' })
+    const category = within(form).getByLabelText('Category')
+    expect(category).toHaveDisplayValue('No category')
+    await user.selectOptions(category, 'Food')
+    await user.click(within(form).getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(state.saved!.transactions.find((t) => t.name === 'Bakery')!.categoryId).toBe(
+        data.categories[0]!.id,
+      ),
+    )
+  })
+
+  it('imports nothing twice and explains a file it cannot read', async () => {
+    const user = userEvent.setup()
+    const data = seeded()
+    const { api } = withStatement(data, [
+      { date: data.periods[1]!.start, name: 'Groceries', amount: '150', type: 'out' },
+    ])
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Import OFX' }))
+    let dialog = screen.getByRole('dialog', { name: 'Import bank statement' })
+    expect(within(dialog).queryByRole('button', { name: /^Import \d/ })).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+
+    api.openOfx = async () => ({ status: 'invalid' })
+    await user.click(screen.getByRole('button', { name: 'Import OFX' }))
+    dialog = screen.getByRole('dialog', { name: 'Import bank statement' })
+    expect(dialog).toHaveAccessibleDescription(/could not be read as an OFX bank statement/)
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+
+    api.openOfx = async () => ({ status: 'cancelled' })
+    await user.click(screen.getByRole('button', { name: 'Import OFX' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

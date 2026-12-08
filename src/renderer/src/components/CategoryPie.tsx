@@ -66,7 +66,7 @@ interface PieProps {
 export function CategoryPie({ totals, categories, currency, label, size = 240 }: PieProps) {
   const theme = useTheme()
   const { t } = useI18n()
-  const slices = toSlices(totals, categories, theme, t.common.unknownCategory)
+  const slices = toSlices(totals, categories, theme, t.common.noCategory)
   const summary = slices.map((s) => `${s.name} ${formatShare(s.share)}`).join(', ')
 
   return (
@@ -98,7 +98,7 @@ interface TableProps {
 export function CategoryTable({ totals, categories, currency, caption }: TableProps) {
   const theme = useTheme()
   const { t } = useI18n()
-  const slices = toSlices(totals, categories, theme, t.common.unknownCategory)
+  const slices = toSlices(totals, categories, theme, t.common.noCategory)
   const sum = slices.reduce((a, s) => a + s.total, 0)
   return (
     <div className="table-wrap">

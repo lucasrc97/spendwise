@@ -6,6 +6,7 @@ const api: SpendwiseApi = {
   save: (data: AppData) => ipcRenderer.invoke('data:save', data),
   exportData: (data: AppData) => ipcRenderer.invoke('data:export', data),
   importData: () => ipcRenderer.invoke('data:import'),
+  openOfx: () => ipcRenderer.invoke('ofx:open'),
   relaunch: () => ipcRenderer.invoke('app:relaunch'),
   onFlushRequest(handler) {
     const listener = () => {

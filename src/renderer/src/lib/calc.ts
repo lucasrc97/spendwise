@@ -36,7 +36,11 @@ export function balanceUntil(txs: Transaction[], walletId: string, end: IsoDate)
   return totals(txs.filter((t) => t.walletId === walletId && t.date <= end)).net
 }
 
+/** The group key of movements with no category in per-category totals. */
+export const NO_CATEGORY = ''
+
 export interface CategoryTotal {
+  /** `NO_CATEGORY` for movements with no category. */
   categoryId: string
   total: number
   share: number
@@ -47,7 +51,8 @@ export function byCategory(txs: Transaction[], type: FlowType): CategoryTotal[] 
   const map = new Map<string, number>()
   for (const t of txs) {
     if (t.type !== type) continue
-    map.set(t.categoryId, (map.get(t.categoryId) ?? 0) + t.amount)
+    const key = t.categoryId ?? NO_CATEGORY
+    map.set(key, (map.get(key) ?? 0) + t.amount)
   }
   const sum = [...map.values()].reduce((a, b) => a + b, 0)
   return [...map.entries()]

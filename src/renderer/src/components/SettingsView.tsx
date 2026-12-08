@@ -553,7 +553,7 @@ function SavedExpenses() {
                     {x.categoryId === undefined
                       ? notSet
                       : (data.categories.find((c) => c.id === x.categoryId)?.name ??
-                        t.common.unknownCategory)}
+                        t.common.noCategory)}
                   </td>
                   {x.amount === undefined ? (
                     <td className="right">{notSet}</td>

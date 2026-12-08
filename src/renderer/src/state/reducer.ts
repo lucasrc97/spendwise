@@ -62,6 +62,8 @@ export type Action =
   /** A new plan with its first occurrence, already a movement. */
   | { type: 'plan/add'; plan: Plan; first: Transaction }
   | { type: 'plan/cancel'; id: string }
+  /** Movements read from a bank statement, with the periods created for their dates. */
+  | { type: 'import/apply'; periods: Period[]; transactions: Transaction[] }
   | { type: 'saved/delete'; id: string }
 
 const replaceById = <T extends { id: string }>(list: T[], item: T): T[] =>
@@ -131,6 +133,12 @@ export function reducer(state: AppData, action: Action): AppData {
         plans: state.plans.map(move),
       }
     }
+    case 'import/apply':
+      return {
+        ...state,
+        periods: [...state.periods, ...action.periods],
+        transactions: [...state.transactions, ...action.transactions],
+      }
     case 'wallet/add':
       return { ...state, wallets: [...state.wallets, action.wallet] }
     case 'wallet/rename':

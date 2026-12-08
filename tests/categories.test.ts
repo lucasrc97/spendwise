@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { localizeCategories } from '../src/renderer/src/lib/categories'
-import { categoryColor, normalizeHex, seriesColor } from '../src/renderer/src/lib/palette'
+import {
+  categoryColor,
+  NO_CATEGORY_COLOR,
+  normalizeHex,
+  PALETTE,
+  seriesColor,
+} from '../src/renderer/src/lib/palette'
 import { initialData, reducer } from '../src/renderer/src/state/reducer'
 import type { Category } from '../src/shared/types'
 
@@ -92,10 +98,13 @@ describe('category colors', () => {
     expect(normalizeHex('blue')).toBeNull()
   })
 
-  it('draws a category with its custom color in both themes, or its palette slot', () => {
+  it('draws a category with its custom color in both themes, its palette slot, or gray for none', () => {
     expect(categoryColor({ color: 2, customColor: '#123456' }, 'light')).toBe('#123456')
     expect(categoryColor({ color: 2, customColor: '#123456' }, 'dark')).toBe('#123456')
     expect(categoryColor({ color: 2 }, 'dark')).toBe(seriesColor(2, 'dark'))
-    expect(categoryColor(undefined, 'light')).toBe(seriesColor(0, 'light'))
+    // No category: a neutral gray, apart from every palette color.
+    expect(categoryColor(undefined, 'light')).toBe(NO_CATEGORY_COLOR.light)
+    expect(PALETTE.light).not.toContain(NO_CATEGORY_COLOR.light)
+    expect(PALETTE.dark).not.toContain(NO_CATEGORY_COLOR.dark)
   })
 })

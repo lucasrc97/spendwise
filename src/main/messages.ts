@@ -10,6 +10,8 @@ const MESSAGES = {
     unsavedDetail: 'If you close now, they will be lost.',
     exportTitle: 'Export SpendWise data',
     importTitle: 'Import SpendWise data',
+    ofxTitle: 'Import a bank statement (OFX)',
+    ofxFilter: 'Bank statement (OFX)',
   },
   'pt-BR': {
     keepOpen: 'Manter o SpendWise aberto',
@@ -19,6 +21,8 @@ const MESSAGES = {
     unsavedDetail: 'Se você fechar agora, elas serão perdidas.',
     exportTitle: 'Exportar dados do SpendWise',
     importTitle: 'Importar dados do SpendWise',
+    ofxTitle: 'Importar extrato bancário (OFX)',
+    ofxFilter: 'Extrato bancário (OFX)',
   },
 } satisfies Record<Language, Record<string, string>>
 

@@ -17,12 +17,16 @@ export function seriesColor(slot: number, theme: 'light' | 'dark'): string {
   return list[((slot % list.length) + list.length) % list.length] as string
 }
 
-/** The color a category is drawn with: the one the user picked, or its palette slot. */
+/** Movements with no category: a neutral gray, apart from every palette color. */
+export const NO_CATEGORY_COLOR = { light: '#94a3b8', dark: '#64748b' } as const
+
+/** The color a category is drawn with: the one the user picked, its palette slot, or gray for none. */
 export function categoryColor(
   category: { color: number; customColor?: string } | undefined,
   theme: 'light' | 'dark',
 ): string {
-  return category?.customColor ?? seriesColor(category?.color ?? 0, theme)
+  if (!category) return NO_CATEGORY_COLOR[theme]
+  return category.customColor ?? seriesColor(category.color, theme)
 }
 
 /** Accepts `#abc`, `abc`, `#aabbcc` or `aabbcc` (any case) and returns `#aabbcc`, or null. */
