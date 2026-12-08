@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseAppData } from '../src/shared/validate'
-import { initialData, reducer } from '../src/renderer/src/state/reducer'
-import type { AppData } from '../src/shared/types'
+import { findSaved, initialData, isCategoryUsed, reducer } from '../src/renderer/src/state/reducer'
+import type { AppData, SavedExpense } from '../src/shared/types'
 
 function seeded(): AppData {
   let s = initialData()
@@ -50,6 +50,109 @@ describe('reducer', () => {
     const s = reducer(seeded(), { type: 'period/delete', id: 'p1' })
     expect(s.periods).toEqual([])
     expect(s.transactions).toHaveLength(1)
+  })
+})
+
+describe('saved movements', () => {
+  const lunch = (over: Partial<SavedExpense> = {}): SavedExpense => ({
+    id: 's1',
+    name: 'Lunch',
+    description: 'Office',
+    categoryId: 'x',
+    type: 'out',
+    amount: 2500,
+    ...over,
+  })
+
+  it('adds one, and replaces the one with the same name (case ignored)', () => {
+    const base = seeded()
+    const cat = base.categories[1]!.id
+    let s = reducer(base, { type: 'saved/upsert', saved: lunch({ categoryId: cat }) })
+    s = reducer(s, {
+      type: 'saved/upsert',
+      saved: lunch({ id: 's2', name: ' lunch', amount: 3000, categoryId: cat }),
+    })
+    expect(s.savedExpenses).toEqual([lunch({ name: ' lunch', amount: 3000, categoryId: cat })])
+    expect(findSaved(s, 'LUNCH')?.id).toBe('s1')
+    s = reducer(s, { type: 'saved/delete', id: 's1' })
+    expect(s.savedExpenses).toEqual([])
+  })
+
+  it('keeps a category that a saved movement uses', () => {
+    const base = seeded()
+    const cat = base.categories[1]!.id
+    const s = reducer(base, { type: 'saved/upsert', saved: lunch({ categoryId: cat }) })
+    expect(isCategoryUsed(s, cat)).toBe(true)
+    expect(reducer(s, { type: 'category/delete', id: cat }).categories).toHaveLength(
+      s.categories.length,
+    )
+  })
+
+  it('loads files without saved movements, from before 0.3.0', () => {
+    const old = JSON.parse(JSON.stringify(seeded()))
+    delete old.savedExpenses
+    expect(parseAppData(old)?.savedExpenses).toEqual([])
+  })
+
+  it('round-trips saved movements and category keys', () => {
+    const base = seeded()
+    const s = reducer(base, {
+      type: 'saved/upsert',
+      saved: lunch({ categoryId: base.categories[1]!.id }),
+    })
+    expect(parseAppData(JSON.parse(JSON.stringify(s)))).toEqual(s)
+    expect(s.categories[0]!.key).toBe('food')
+  })
+
+  it('drops an unknown category key and keeps the category', () => {
+    const s = seeded()
+    const raw = JSON.parse(JSON.stringify(s))
+    raw.categories[0].key = 'future'
+    expect(parseAppData(raw)?.categories[0]).toEqual({
+      id: s.categories[0]!.id,
+      name: s.categories[0]!.name,
+      color: s.categories[0]!.color,
+    })
+  })
+
+  it.each([
+    ['not a list', (d: AppData) => ({ ...d, savedExpenses: {} })],
+    ['missing category', (d: AppData) => ({ ...d, savedExpenses: [lunch()] })],
+    [
+      'zero amount',
+      (d: AppData, c: string) => ({ ...d, savedExpenses: [lunch({ categoryId: c, amount: 0 })] }),
+    ],
+    [
+      'blank name',
+      (d: AppData, c: string) => ({ ...d, savedExpenses: [lunch({ categoryId: c, name: '  ' })] }),
+    ],
+    [
+      'bad type',
+      (d: AppData, c: string) => ({
+        ...d,
+        savedExpenses: [{ ...lunch({ categoryId: c }), type: 'x' }],
+      }),
+    ],
+    [
+      'duplicate names',
+      (d: AppData, c: string) => ({
+        ...d,
+        savedExpenses: [
+          lunch({ categoryId: c }),
+          lunch({ id: 's2', name: 'LUNCH', categoryId: c }),
+        ],
+      }),
+    ],
+    [
+      'duplicate ids',
+      (d: AppData, c: string) => ({
+        ...d,
+        savedExpenses: [lunch({ categoryId: c }), lunch({ name: 'Dinner', categoryId: c })],
+      }),
+    ],
+  ])('rejects saved movements with %s', (_, make) => {
+    const s = seeded()
+    expect(parseAppData(JSON.parse(JSON.stringify(make(s, s.categories[1]!.id))))).toBeNull()
   })
 })
 

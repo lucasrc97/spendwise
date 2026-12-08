@@ -178,7 +178,21 @@ components:
   empty-state:
     textColor: '{colors.light.on-surface-muted}'
     padding: 24px
+  combobox-list:
+    backgroundColor: '{colors.light.surface}'
+    rounded: '{rounded.md}'
+    padding: 4px
+  combobox-option-active:
+    backgroundColor: hover overlay
+    rounded: '{rounded.sm}'
 ```
+
+**Combobox (saved movements).** The suggestion list sits inline under the name field (never
+floating, so dialogs do not clip it), with a 1px `border` and no shadow. Each option shows the
+name in `label` weight and a muted `body-sm` line with category, type and amount. Focus stays in
+the field: arrow keys move the active option (hover overlay plus a 2px focus outline), Enter
+chooses, Escape closes only the list. Terms: **Saved movement** / **Movimentação salva**,
+checkbox **Save for next time** / **Salvar para as próximas vezes**.
 
 ## Do's and Don'ts
 

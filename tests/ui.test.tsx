@@ -342,3 +342,207 @@ describe('SpendWise UI', () => {
     expect(state.saved?.settings.language).toBe('en')
   })
 })
+
+describe('Saved movements', () => {
+  async function openNewMovement(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: 'Add movement' }))
+    return screen.getByRole('dialog', { name: 'Add movement' })
+  }
+
+  it('saves a movement for next time and fills in the next one from it', async () => {
+    const user = userEvent.setup()
+    const { api, state } = memoryApi(seeded())
+    const { container } = renderApp(api)
+
+    let dialog = await openNewMovement(user)
+    await user.type(within(dialog).getByLabelText('Name'), 'Gym')
+    await user.type(within(dialog).getByLabelText(/Amount/), '99,90')
+    await user.selectOptions(within(dialog).getByLabelText('Category'), 'Leisure')
+    await user.type(within(dialog).getByLabelText('Description (optional)'), 'Monthly plan')
+    const box = within(dialog).getByRole('checkbox', { name: 'Save for next time' })
+    expect(box).not.toBeChecked()
+    await user.click(box)
+    await user.click(within(dialog).getByRole('button', { name: 'Add movement' }))
+    await waitFor(() =>
+      expect(state.saved?.savedExpenses).toEqual([
+        expect.objectContaining({ name: 'Gym', amount: 9990, description: 'Monthly plan' }),
+      ]),
+    )
+
+    dialog = await openNewMovement(user)
+    const name = within(dialog).getByRole('combobox', { name: 'Name' })
+    await user.type(name, 'gy')
+    expect(name).toHaveAttribute('aria-expanded', 'true')
+    const list = within(dialog).getByRole('listbox', { name: 'Saved movements' })
+    expect(within(list).getAllByRole('option')).toHaveLength(1)
+    await expectNoAxeViolations(container)
+
+    await user.click(within(list).getByRole('option', { name: /Gym/ }))
+    expect(name).toHaveValue('Gym')
+    expect(within(dialog).getByLabelText(/Amount/)).toHaveValue('99.90')
+    expect(within(dialog).getByLabelText('Category')).toHaveDisplayValue('Leisure')
+    expect(within(dialog).getByLabelText('Description (optional)')).toHaveValue('Monthly plan')
+    expect(name).toHaveAttribute('aria-expanded', 'false')
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Filled in from the saved "Gym".')
+  })
+
+  it('works with the keyboard, and Escape closes only the list', async () => {
+    const user = userEvent.setup()
+    const data = seeded()
+    data.savedExpenses = [
+      {
+        id: 's1',
+        name: 'Rent',
+        description: '',
+        categoryId: data.categories[1]!.id,
+        type: 'out',
+        amount: 120000,
+      },
+      {
+        id: 's2',
+        name: 'Bonus',
+        description: 'Yearly',
+        categoryId: data.categories[5]!.id,
+        type: 'in',
+        amount: 300000,
+      },
+    ]
+    const { api } = memoryApi(data)
+    renderApp(api)
+    const dialog = await openNewMovement(user)
+    const name = within(dialog).getByRole('combobox', { name: 'Name' })
+
+    await user.type(name, 'n')
+    const list = within(dialog).getByRole('listbox', { name: 'Saved movements' })
+    expect(
+      within(list)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual([expect.stringContaining('Bonus'), expect.stringContaining('Rent')])
+    await user.keyboard('{Escape}')
+    expect(name).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('dialog', { name: 'Add movement' })).toBeInTheDocument()
+
+    await user.keyboard('{ArrowDown}{ArrowDown}')
+    const active = name.getAttribute('aria-activedescendant')
+    expect(document.getElementById(active!)).toHaveTextContent('Rent')
+    await user.keyboard('{Enter}')
+    expect(name).toHaveValue('Rent')
+    expect(within(dialog).getByLabelText(/Amount/)).toHaveValue('1200.00')
+    expect(screen.getByRole('dialog', { name: 'Add movement' })).toBeInTheDocument()
+
+    await user.clear(name)
+    await user.type(name, 'bon')
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(within(dialog).getByRole('radio', { name: 'Income (in)' })).toBeChecked()
+  })
+
+  it('tells the user a saved movement with the same name is replaced', async () => {
+    const user = userEvent.setup()
+    const data = seeded()
+    data.savedExpenses = [
+      {
+        id: 's1',
+        name: 'Rent',
+        description: '',
+        categoryId: data.categories[1]!.id,
+        type: 'out',
+        amount: 120000,
+      },
+    ]
+    const { api, state } = memoryApi(data)
+    renderApp(api)
+    const dialog = await openNewMovement(user)
+    await user.type(within(dialog).getByLabelText('Name'), 'rent')
+    await user.type(within(dialog).getByLabelText(/Amount/), '1300')
+    const box = within(dialog).getByRole('checkbox', { name: 'Save for next time' })
+    await user.click(box)
+    expect(box).toHaveAccessibleDescription('Replaces the saved "Rent".')
+    await user.click(within(dialog).getByRole('button', { name: 'Add movement' }))
+    await waitFor(() =>
+      expect(state.saved?.savedExpenses).toEqual([
+        expect.objectContaining({ id: 's1', name: 'rent', amount: 130000 }),
+      ]),
+    )
+  })
+
+  it('does not suggest saved movements while editing one', async () => {
+    const user = userEvent.setup()
+    const data = seeded()
+    data.savedExpenses = [
+      {
+        id: 's1',
+        name: 'Groceries big',
+        description: '',
+        categoryId: data.categories[0]!.id,
+        type: 'out',
+        amount: 1000,
+      },
+    ]
+    const { api } = memoryApi(data)
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: /^Edit Groceries/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit movement' })
+    await user.type(within(dialog).getByLabelText('Name'), ' b')
+    expect(within(dialog).queryByRole('combobox', { name: 'Name' })).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('listbox')).not.toBeInTheDocument()
+  })
+
+  it('lists saved movements in settings and deletes them', async () => {
+    const user = userEvent.setup()
+    const data = seeded()
+    data.savedExpenses = [
+      {
+        id: 's1',
+        name: 'Rent',
+        description: 'Flat',
+        categoryId: data.categories[1]!.id,
+        type: 'out',
+        amount: 120000,
+      },
+    ]
+    const { api, state } = memoryApi(data)
+    const { container } = renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    const section = screen.getByRole('region', { name: 'Saved movements' })
+    const table = within(section).getByRole('table', { name: 'Saved movements, by name' })
+    expect(within(table).getByText('Rent')).toBeInTheDocument()
+    expect(within(table).getByText('Bills')).toBeInTheDocument()
+    await expectNoAxeViolations(container)
+
+    // The category is used by the saved movement, so it cannot be deleted.
+    expect(
+      screen.getByRole('button', {
+        name: 'Delete Bills (unavailable: used by movements or saved movements)',
+      }),
+    ).toBeDisabled()
+
+    await user.click(within(section).getByRole('button', { name: 'Delete saved Rent' }))
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete saved movement' }),
+    )
+    expect(within(section).getByText('No saved movements yet.')).toBeInTheDocument()
+    expect(within(section).getByRole('status')).toHaveTextContent('Deleted the saved "Rent".')
+    await waitFor(() => expect(state.saved?.savedExpenses).toEqual([]))
+  })
+})
+
+describe('Category names', () => {
+  it('shows the starter categories in Portuguese, even from a file saved in English', async () => {
+    const user = userEvent.setup()
+    const data = seeded()
+    data.settings.language = 'pt-BR'
+    // As saved before 0.3.0: English names, no keys.
+    data.categories = data.categories.map(({ id, name, color }) => ({ id, name, color }))
+    data.categories.push({ id: 'mine', name: 'Academia', color: 3 })
+    const { api } = memoryApi(data)
+    renderApp(api)
+    expect(await screen.findByRole('cell', { name: /Alimentação/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Configurações' }))
+    expect(screen.getByRole('textbox', { name: 'Nome da categoria Alimentação' })).toHaveValue(
+      'Alimentação',
+    )
+    expect(screen.getByRole('textbox', { name: 'Nome da categoria Salário' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Nome da categoria Academia' })).toBeInTheDocument()
+  })
+})

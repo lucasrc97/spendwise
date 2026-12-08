@@ -603,6 +603,43 @@ legend {
   align-items: center;
 }
 
+/* Suggestions under a text field (saved movements). Inline, so a dialog never clips it. */
+.combo-list {
+  margin: 0;
+  padding: var(--space-xs);
+  list-style: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.combo-option {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.combo-option:hover,
+.combo-option[aria-selected='true'] {
+  background: var(--color-hover);
+}
+
+.combo-option[aria-selected='true'] {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.combo-name {
+  font-weight: 600;
+}
+
+.combo-meta {
+  font-size: var(--font-size-body-sm);
+  color: var(--color-on-surface-muted);
+}
+
 @media (forced-colors: active) {
   .segmented label:has(input:checked) {
     outline: 2px solid CanvasText;
@@ -611,6 +648,10 @@ legend {
 
   .nav-item[aria-current='page'] {
     border-color: Highlight;
+  }
+
+  .combo-option[aria-selected='true'] {
+    outline-color: Highlight;
   }
 }
 

@@ -1,7 +1,7 @@
 {
   "name": "spendwise",
   "productName": "SpendWise",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Desktop app to track wallets, periods and spending by category",
   "main": "out/main/index.js",
   "private": true,

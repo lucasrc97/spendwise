@@ -1,11 +1,11 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { useFocusFirstInvalid } from '../lib/useFocusFirstInvalid'
-import type { Category, Language, ThemePref } from '@shared/types'
+import type { Category, Language, SavedExpense, ThemePref } from '@shared/types'
 import { LANGUAGES } from '@shared/language'
 import { isCurrencyCode, PALETTE_SIZE } from '@shared/validate'
 import { useStore } from '../state/store'
 import { isCategoryUsed } from '../state/reducer'
-import { COMMON_CURRENCIES, currencySymbol, formatMoney } from '../lib/money'
+import { COMMON_CURRENCIES, currencySymbol, formatMoney, formatSigned } from '../lib/money'
 import { seriesColor } from '../lib/palette'
 import { useTheme } from '../lib/themeContext'
 import { newId } from '../lib/id'
@@ -70,6 +70,8 @@ export function SettingsView() {
       </section>
 
       <CategoryManager />
+
+      <SavedExpenses />
 
       <section className="card" aria-labelledby="backup-title">
         <h2 id="backup-title">{t.settings.backup}</h2>
@@ -367,6 +369,8 @@ function CategoryManager() {
                   <tr key={c.id}>
                     <td>
                       <CategoryNameInput
+                        // A new name from outside (language, import) resets the field.
+                        key={c.name}
                         category={c}
                         isTaken={(n) => nameTaken(n, c.id)}
                         onSave={(name) =>
@@ -435,6 +439,87 @@ function CategoryManager() {
           onConfirm={() => {
             dispatch({ type: 'category/delete', id: toDelete.id })
             setMsg(t.settings.categoryDeleted(toDelete.name))
+          }}
+          onClose={() => setToDelete(null)}
+        />
+      )}
+    </section>
+  )
+}
+
+function SavedExpenses() {
+  const { data, dispatch } = useStore()
+  const { t } = useI18n()
+  const { currency } = data.settings
+  const [msg, setMsg] = useState('')
+  const [toDelete, setToDelete] = useState<SavedExpense | null>(null)
+  const sorted = [...data.savedExpenses].sort((a, b) => a.name.localeCompare(b.name))
+
+  return (
+    <section className="card" aria-labelledby="saved-title">
+      <h2 id="saved-title">{t.settings.saved}</h2>
+      <p className="small muted">{t.settings.savedText}</p>
+      {sorted.length === 0 ? (
+        <p className="empty-state">{t.settings.savedEmpty}</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="table">
+            <caption className="visually-hidden">{t.settings.savedCaption}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t.common.name}</th>
+                <th scope="col">{t.txTable.type}</th>
+                <th scope="col">{t.common.category}</th>
+                <th scope="col" className="right">
+                  {t.common.amount}
+                </th>
+                <th scope="col">
+                  <span className="visually-hidden">{t.common.actions}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.map((x) => (
+                <tr key={x.id}>
+                  <td>
+                    <div>{x.name}</div>
+                    {x.description && <div className="muted">{x.description}</div>}
+                  </td>
+                  <td>{x.type === 'out' ? t.txTable.expense : t.txTable.income}</td>
+                  <td>
+                    {data.categories.find((c) => c.id === x.categoryId)?.name ??
+                      t.common.unknownCategory}
+                  </td>
+                  <td className={`right num ${x.type === 'in' ? 'income' : 'expense'}`}>
+                    {formatSigned(x.type === 'in' ? x.amount : -x.amount, currency)}
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className="btn btn-small btn-danger"
+                      aria-label={t.settings.deleteSavedNamed(x.name)}
+                      onClick={() => setToDelete(x)}
+                    >
+                      {t.common.delete}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p role="status" className="small">
+        {msg}
+      </p>
+      {toDelete && (
+        <ConfirmDialog
+          title={t.settings.deleteSavedTitle}
+          message={t.settings.deleteSavedMessage(toDelete.name)}
+          confirmLabel={t.settings.deleteSaved}
+          onConfirm={() => {
+            dispatch({ type: 'saved/delete', id: toDelete.id })
+            setMsg(t.settings.savedDeleted(toDelete.name))
           }}
           onClose={() => setToDelete(null)}
         />

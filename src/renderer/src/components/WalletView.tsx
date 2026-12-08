@@ -64,10 +64,17 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
   const orphanCount = walletTxs.filter((t) => !periods.some((p) => isInPeriod(t, p))).length
   const close = () => setModal(null)
 
-  function saveTx(tx: Transaction, newCategory?: Category) {
+  function saveTx(tx: Transaction, newCategory: Category | undefined, save: boolean) {
     if (newCategory) dispatch({ type: 'category/add', category: newCategory })
     const editing = data.transactions.some((t) => t.id === tx.id)
     dispatch({ type: editing ? 'tx/update' : 'tx/add', tx })
+    if (save) {
+      const { name, description, categoryId, type, amount } = tx
+      dispatch({
+        type: 'saved/upsert',
+        saved: { id: newId(), name, description, categoryId, type, amount },
+      })
+    }
     if (period && !isInPeriod(tx, period)) {
       setNotice(t.wallet.savedOutside(tx.name, formatDate(tx.date)))
     } else {
@@ -325,6 +332,7 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
         <TransactionForm
           walletId={wallet.id}
           categories={data.categories}
+          savedExpenses={data.savedExpenses}
           currency={currency}
           initial={modal.kind === 'editTx' ? modal.tx : undefined}
           defaultDate={period ? clamp(today, period.start, period.end) : today}
