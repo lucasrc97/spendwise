@@ -20,6 +20,8 @@ import { Segmented } from './Segmented'
 import { useI18n } from '../i18n'
 
 const NEW_CATEGORY = '__new__'
+/** Select value of "No category", offered only when editing a movement that has none. */
+const NO_CATEGORY = ''
 const MAX_SUGGESTIONS = 8
 
 const fold = (s: string) => s.trim().toLocaleLowerCase()
@@ -89,8 +91,10 @@ export function TransactionForm({
   const [name, setName] = useState(initial?.name ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
   const [type, setType] = useState<FlowType>(initial?.type ?? 'out')
+  // An imported movement may have no category: editing it keeps "No category" until one is chosen.
+  const offerNoCategory = Boolean(initial) && initial?.categoryId === undefined
   const [categoryId, setCategoryId] = useState(
-    initial?.categoryId ?? categories[0]?.id ?? NEW_CATEGORY,
+    initial ? (initial.categoryId ?? NO_CATEGORY) : (categories[0]?.id ?? NEW_CATEGORY),
   )
   const [newCategoryName, setNewCategoryName] = useState('')
   const chosenCategory = categories.find((c) => c.id === categoryId)
@@ -196,7 +200,10 @@ export function TransactionForm({
           finalCategoryId = newCategory.id
         }
       }
-    } else if (!categories.some((c) => c.id === categoryId)) {
+    } else if (
+      !(offerNoCategory && categoryId === NO_CATEGORY) &&
+      !categories.some((c) => c.id === categoryId)
+    ) {
       next.category = t.txForm.chooseCategory
     }
 
@@ -210,6 +217,11 @@ export function TransactionForm({
       categoryId: finalCategoryId,
       type,
     }
+    // Only an edited movement can be left with no category, and editing never creates a plan.
+    const txBase =
+      finalCategoryId === NO_CATEGORY
+        ? { walletId, name: trimmedName, description: desc, type }
+        : base
     const plan: Plan | null =
       count > 1
         ? { id: newId(), ...base, kind: 'installments', amount: cents, count, start: date }
@@ -220,7 +232,7 @@ export function TransactionForm({
       ? occurrenceTx(plan, 0, date)
       : {
           id: initial?.id ?? newId(),
-          ...base,
+          ...txBase,
           amount: cents,
           date,
           // An edited plan movement stays linked to its occurrence.
@@ -233,7 +245,7 @@ export function TransactionForm({
       ? {
           name: trimmedName,
           description: desc,
-          categoryId: finalCategoryId,
+          ...(finalCategoryId !== NO_CATEGORY && { categoryId: finalCategoryId }),
           type,
           amount: cents,
           ...(count > 1 && { installments: count }),
@@ -417,6 +429,7 @@ export function TransactionForm({
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
               >
+                {offerNoCategory && <option value={NO_CATEGORY}>{t.common.noCategory}</option>}
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}

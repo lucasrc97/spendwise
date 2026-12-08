@@ -10,6 +10,13 @@ const RENAME_RETRY_MS = 100
 
 export class FileTooLargeError extends Error {}
 
+/** Bytes of a file the user picked, refused past 20 MB like the data file. */
+export async function readSmallFile(path: string): Promise<Uint8Array> {
+  const stat = await fs.stat(path)
+  if (stat.size > MAX_FILE_BYTES) throw new FileTooLargeError('File is larger than 20 MB')
+  return fs.readFile(path)
+}
+
 export async function readJsonFile(path: string): Promise<unknown> {
   const stat = await fs.stat(path)
   if (stat.size > MAX_FILE_BYTES) throw new FileTooLargeError('File is larger than 20 MB')

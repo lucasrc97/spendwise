@@ -6,6 +6,7 @@ import {
   compareByCategory,
   currentPeriod,
   findOverlap,
+  NO_CATEGORY,
   suggestNextPeriod,
   totals,
   transactionsInPeriod,
@@ -79,6 +80,19 @@ describe('byCategory', () => {
 
   it('is empty when nothing matches', () => {
     expect(byCategory([], 'out')).toEqual([])
+  })
+
+  it('groups movements with no category together under NO_CATEGORY', () => {
+    const none = (amount: number) => {
+      const t = tx({ amount })
+      delete t.categoryId
+      return t
+    }
+    const res = byCategory([none(500), none(700), tx({ amount: 100 })], 'out')
+    expect(res.map((r) => [r.categoryId, r.total])).toEqual([
+      [NO_CATEGORY, 1200],
+      ['food', 100],
+    ])
   })
 })
 

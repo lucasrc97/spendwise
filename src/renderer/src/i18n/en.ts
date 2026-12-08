@@ -27,7 +27,7 @@ export const en = {
     category: 'Category',
     amount: 'Amount',
     enterName: 'Enter a name.',
-    unknownCategory: 'Unknown category',
+    noCategory: 'No category',
     income: 'Income',
     expenses: 'Expenses',
   },
@@ -63,6 +63,40 @@ export const en = {
     enterName: 'Enter a name for the wallet.',
   },
 
+  ofx: {
+    importButton: 'Import OFX',
+    title: 'Import bank statement',
+    unreadable:
+      'This file could not be read as an OFX bank statement. Export the statement from your bank as OFX and try again.',
+    empty: 'This statement has no movements to import.',
+    summary: (added: number, duplicates: number) =>
+      joinList(
+        [
+          `${added} new ${added === 1 ? 'movement' : 'movements'}`,
+          duplicates &&
+            `${duplicates} already in this wallet ${duplicates === 1 ? 'is' : 'are'} left out`,
+        ],
+        'and',
+      ) + '.',
+    ignored: (n: number) =>
+      `${n} ${n === 1 ? 'line was' : 'lines were'} ignored (no date, amount or name, or a zero amount).`,
+    newPeriods: (n: number, ranges: string[]) =>
+      `${n === 1 ? 'A period is' : `${n} periods are`} created for dates no period covers: ${ranges.join('; ')}.`,
+    otherCurrency: (file: string, app: string) =>
+      `The file is in ${file} and the app shows ${app}: amounts are imported as they are, not converted.`,
+    whatComesIn:
+      'Only the name, date and amount come in, with no category or description: fill them in later with Edit.',
+    caption: 'Movements in the statement',
+    date: 'Date',
+    status: 'Status',
+    statusNew: 'New',
+    statusDuplicate: 'Already in the wallet',
+    importN: (n: number) => `Import ${n} ${n === 1 ? 'movement' : 'movements'}`,
+    close: 'Close',
+    imported: (added: number, periods: number) =>
+      `Imported ${added} ${added === 1 ? 'movement' : 'movements'}` +
+      (periods ? ` and created ${periods} ${periods === 1 ? 'period' : 'periods'}.` : '.'),
+  },
   wallet: {
     rename: 'Rename',
     renameTitle: 'Rename wallet',

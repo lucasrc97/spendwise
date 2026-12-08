@@ -117,6 +117,16 @@ const full: AppData = {
       amount: 500000,
       date: '2026-12-05',
     },
+    // Imported from a bank statement: no category yet.
+    {
+      id: 't4',
+      walletId: 'w1',
+      name: 'Padaria',
+      description: '',
+      type: 'out',
+      amount: 1230,
+      date: '2026-12-03',
+    },
   ],
   savedExpenses: [saved, { id: 's2', name: 'Café', description: '', type: 'in' }],
   plans: [
@@ -152,6 +162,7 @@ describe('saving, exporting and importing keep everything', () => {
     expect(data.plans[1]).not.toHaveProperty('count')
     expect(data.plans[1]).not.toHaveProperty('cancelled')
     expect(data.transactions[0]).not.toHaveProperty('planId')
+    expect(data.transactions[3]).not.toHaveProperty('categoryId')
   })
 
   it('keeps everything in the data file across a save and a load', async () => {

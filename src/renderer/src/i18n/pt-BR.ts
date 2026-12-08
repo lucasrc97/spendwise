@@ -18,7 +18,7 @@ export const ptBR: Messages = {
     category: 'Categoria',
     amount: 'Valor',
     enterName: 'Digite um nome.',
-    unknownCategory: 'Categoria desconhecida',
+    noCategory: 'Sem categoria',
     income: 'Entradas',
     expenses: 'Saídas',
   },
@@ -62,6 +62,40 @@ export const ptBR: Messages = {
     enterName: 'Digite um nome para a carteira.',
   },
 
+  ofx: {
+    importButton: 'Importar OFX',
+    title: 'Importar extrato',
+    unreadable:
+      'Não foi possível ler este arquivo como extrato OFX. Exporte o extrato do seu banco em OFX e tente de novo.',
+    empty: 'Este extrato não tem movimentações para importar.',
+    summary: (added: number, duplicates: number) =>
+      joinList(
+        [
+          `${added} ${added === 1 ? 'movimentação nova' : 'movimentações novas'}`,
+          duplicates &&
+            `${duplicates} que já ${duplicates === 1 ? 'existe' : 'existem'} nesta carteira ${duplicates === 1 ? 'fica' : 'ficam'} de fora`,
+        ],
+        'e',
+      ) + '.',
+    ignored: (n: number) =>
+      `${n} ${n === 1 ? 'linha foi ignorada' : 'linhas foram ignoradas'} (sem data, valor ou nome, ou com valor zero).`,
+    newPeriods: (n: number, ranges: string[]) =>
+      `${n === 1 ? 'Será criado 1 período' : `Serão criados ${n} períodos`} para datas fora de qualquer período: ${ranges.join('; ')}.`,
+    otherCurrency: (file: string, app: string) =>
+      `O arquivo está em ${file} e o app mostra ${app}: os valores entram como estão, sem conversão.`,
+    whatComesIn:
+      'Entram só o nome, a data e o valor, sem categoria nem descrição: preencha depois em Editar.',
+    caption: 'Movimentações do extrato',
+    date: 'Data',
+    status: 'Situação',
+    statusNew: 'Nova',
+    statusDuplicate: 'Já está na carteira',
+    importN: (n: number) => `Importar ${n} ${n === 1 ? 'movimentação' : 'movimentações'}`,
+    close: 'Fechar',
+    imported: (added: number, periods: number) =>
+      `${added} ${added === 1 ? 'movimentação importada' : 'movimentações importadas'}` +
+      (periods ? ` e ${periods} ${periods === 1 ? 'período criado' : 'períodos criados'}.` : '.'),
+  },
   wallet: {
     rename: 'Renomear',
     renameTitle: 'Renomear carteira',

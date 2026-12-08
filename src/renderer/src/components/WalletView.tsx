@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { FlowType, Period, Transaction, Wallet } from '@shared/types'
+import type { FlowType, OfxOpenResult, Period, Transaction, Wallet } from '@shared/types'
 import { useStore } from '../state/store'
 import {
   balanceUntil,
@@ -27,6 +27,8 @@ import { pendingInPeriod } from '../lib/plans'
 import { TransactionTable } from './TransactionTable'
 import { WalletForm } from './WalletForm'
 import { useI18n } from '../i18n'
+import { ImportOfxDialog } from './ImportOfxDialog'
+import type { ImportPlan } from '../lib/ofxImport'
 
 type Modal =
   | { kind: 'renameWallet' }
@@ -37,11 +39,12 @@ type Modal =
   | { kind: 'newTx' }
   | { kind: 'editTx'; tx: Transaction }
   | { kind: 'deleteTx'; tx: Transaction }
+  | { kind: 'importOfx'; result: Exclude<OfxOpenResult, { status: 'cancelled' }> }
 
 const clamp = (d: string, lo: string, hi: string) => (d < lo ? lo : d > hi ? hi : d)
 
 export function WalletView({ wallet }: { wallet: Wallet }) {
-  const { data, dispatch } = useStore()
+  const { data, dispatch, api } = useStore()
   const { t } = useI18n()
   const { currency } = data.settings
   const today = todayIso()
@@ -85,6 +88,22 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
     setNotice(editing ? t.wallet.updated(tx.name) : t.wallet.added(tx.name))
   }
 
+  async function openOfx() {
+    if (!api.openOfx) return
+    const result = await api.openOfx()
+    if (result.status !== 'cancelled') setModal({ kind: 'importOfx', result })
+  }
+
+  function applyImport(plan: ImportPlan) {
+    dispatch({ type: 'import/apply', periods: plan.newPeriods, transactions: plan.transactions })
+    // Shows the period of the newest imported movement, where the new rows are.
+    const last = plan.rows.filter((r) => r.status === 'new').at(-1)
+    if (last?.periodId) setChosenId(last.periodId)
+    setView('period')
+    setTab('movements')
+    setNotice(t.ofx.imported(plan.transactions.length, plan.newPeriods.length))
+  }
+
   const flowPicker = (
     <Segmented
       legend={t.wallet.chartShows}
@@ -103,6 +122,11 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
       <header className="page-header">
         <h1 tabIndex={-1}>{wallet.name}</h1>
         <div className="row">
+          {api.openOfx && (
+            <button type="button" className="btn" onClick={() => void openOfx()}>
+              {t.ofx.importButton}
+            </button>
+          )}
           <button type="button" className="btn" onClick={() => setModal({ kind: 'renameWallet' })}>
             {t.wallet.rename}
           </button>
@@ -308,6 +332,17 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
         </>
       )}
 
+      {modal?.kind === 'importOfx' && (
+        <ImportOfxDialog
+          result={modal.result}
+          walletId={wallet.id}
+          periods={data.periods}
+          transactions={data.transactions}
+          currency={currency}
+          onImport={applyImport}
+          onClose={close}
+        />
+      )}
       {modal?.kind === 'renameWallet' && (
         <WalletForm
           title={t.wallet.renameTitle}

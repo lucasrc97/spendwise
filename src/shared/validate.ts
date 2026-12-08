@@ -74,7 +74,7 @@ function isTransaction(v: unknown): v is Transaction {
     isId(v.walletId) &&
     isText(v.name, 80) &&
     isText(v.description) &&
-    isId(v.categoryId) &&
+    (v.categoryId === undefined || isId(v.categoryId)) &&
     (v.type === 'in' || v.type === 'out') &&
     Number.isSafeInteger(v.amount) &&
     (v.amount as number) > 0 &&
@@ -156,7 +156,9 @@ function isConsistent(
   const walletIds = new Set(wallets.map((w) => w.id))
   const categoryIds = new Set(categories.map((c) => c.id))
   if (!periods.every((p) => walletIds.has(p.walletId))) return false
-  if (!transactions.every((t) => walletIds.has(t.walletId) && categoryIds.has(t.categoryId))) {
+  const hasCategory = (t: Transaction) =>
+    t.categoryId === undefined || categoryIds.has(t.categoryId)
+  if (!transactions.every((t) => walletIds.has(t.walletId) && hasCategory(t))) {
     return false
   }
   if (!saved.every((x) => x.categoryId === undefined || categoryIds.has(x.categoryId))) {
@@ -254,7 +256,7 @@ export function parseAppData(v: unknown): AppData | null {
         walletId,
         name,
         description,
-        categoryId,
+        ...(categoryId !== undefined && { categoryId }),
         type,
         amount,
         date,

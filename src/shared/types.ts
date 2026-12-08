@@ -1,3 +1,5 @@
+import type { OfxStatement } from './ofx'
+
 export type FlowType = 'in' | 'out'
 export type ThemePref = 'system' | 'light' | 'dark'
 /** A language the UI is translated into. */
@@ -42,7 +44,8 @@ export interface Transaction {
   walletId: string
   name: string
   description: string
-  categoryId: string
+  /** Absent for "No category", such as a movement imported from a bank file. Since 0.6.0. */
+  categoryId?: string
   type: FlowType
   /** Amount in minor units (cents), always positive. */
   amount: number
@@ -122,6 +125,10 @@ export interface LoadResult {
   recoveredFile?: string
 }
 
+/** What opening a bank statement gave: nothing (cancelled), an unreadable file, or its lines. */
+export type OfxOpenResult =
+  { status: 'cancelled' } | { status: 'invalid' } | { status: 'ok'; statement: OfxStatement }
+
 export interface SpendwiseApi {
   load(): Promise<LoadResult>
   save(data: AppData): Promise<void>
@@ -132,6 +139,8 @@ export interface SpendwiseApi {
    * Returns a function that unregisters it. Absent outside Electron.
    */
   onFlushRequest?(handler: () => Promise<void>): () => void
+  /** Asks for an OFX file and returns its lines. Absent outside Electron. Since 0.6.0. */
+  openOfx?(): Promise<OfxOpenResult>
   /** Saves, closes and starts the app again. Absent outside Electron. */
   relaunch?(): Promise<void>
 }

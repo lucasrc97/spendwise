@@ -12,6 +12,7 @@ A desktop app to track money in wallets, split into periods you define, with inc
 - Saved movements: tick "Save for next time", and typing that name later fills in the rest; edit them in Settings, leaving any field but the name empty.
 - Custom categories shared by all wallets, each with one of 8 colors or any custom color (picker or hex code) and an optional description shown as help; the starter categories follow the app's language.
 - Delete a category in use by moving its movements to another category.
+- Import a bank statement (OFX): each line comes in with its name, date and amount, after a preview that leaves out movements already in the wallet; category and description are filled in later.
 - Configurable currency by ISO 4217 code (for example BRL, R$); display only, no conversion.
 - Period totals: income, expenses, period result and the balance on the closing date.
 - Pie chart of a period by category, with a table of amounts.

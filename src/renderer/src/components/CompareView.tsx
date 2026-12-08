@@ -131,7 +131,7 @@ export function CompareView({ periods, txs, flow, categories, currency }: Props)
                                 style={{ background: categoryColor(cat, theme) }}
                                 aria-hidden="true"
                               />
-                              {cat?.name ?? t.common.unknownCategory}
+                              {cat?.name ?? t.common.noCategory}
                             </span>
                           </th>
                           {r.totals.map((v, i) => (

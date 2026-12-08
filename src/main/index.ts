@@ -1,14 +1,16 @@
 import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron'
 import { join } from 'node:path'
 import { parseAppData } from '@shared/validate'
+import { decodeOfx, parseOfx } from '@shared/ofx'
 import { chromiumLang, isLanguage } from '@shared/language'
-import type { Language } from '@shared/types'
+import type { Language, OfxOpenResult } from '@shared/types'
 import { mainMessages } from './messages'
 import {
   createStore,
   dataFilePath,
   readJsonFile,
   readLanguageSync,
+  readSmallFile,
   writeJsonAtomic,
 } from './storage'
 
@@ -165,6 +167,25 @@ function registerIpc(): void {
       return parseAppData(await readJsonFile(path))
     } catch {
       return null
+    }
+  })
+
+  // Only the date, name, amount and direction of each line come back: account numbers and
+  // transaction ids stay in this process and are dropped with the file's text.
+  ipcMain.handle('ofx:open', async (event): Promise<OfxOpenResult> => {
+    if (!isFromMainWindow(event) || !mainWindow) throw new Error('Unauthorized sender')
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: text().ofxTitle,
+      properties: ['openFile'],
+      filters: [{ name: text().ofxFilter, extensions: ['ofx', 'qfx'] }],
+    })
+    const path = result.filePaths[0]
+    if (result.canceled || !path) return { status: 'cancelled' }
+    try {
+      const statement = parseOfx(decodeOfx(await readSmallFile(path)))
+      return statement ? { status: 'ok', statement } : { status: 'invalid' }
+    } catch {
+      return { status: 'invalid' }
     }
   })
 }
