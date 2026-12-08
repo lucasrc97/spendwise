@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseAppData } from '../src/shared/validate'
 import { findSaved, initialData, isCategoryUsed, reducer } from '../src/renderer/src/state/reducer'
-import type { AppData, SavedExpense } from '../src/shared/types'
+import type { AppData, Plan, SavedExpense, Transaction } from '../src/shared/types'
 
 function seeded(): AppData {
   let s = initialData()
@@ -104,6 +104,48 @@ describe('saved movements', () => {
     expect(s.categories[0]!.key).toBe('food')
   })
 
+  it('accepts saved movements with only a name and a type, and stores no empty keys', () => {
+    const s = reducer(seeded(), {
+      type: 'saved/upsert',
+      saved: { id: 's1', name: 'Gift', description: '', type: 'out' },
+    })
+    const parsed = parseAppData(JSON.parse(JSON.stringify(s)))
+    expect(parsed?.savedExpenses).toEqual([
+      { id: 's1', name: 'Gift', description: '', type: 'out' },
+    ])
+    expect(Object.keys(parsed!.savedExpenses[0]!)).toEqual(['id', 'name', 'description', 'type'])
+  })
+
+  it('round-trips installments and updates a saved movement by id', () => {
+    const base = seeded()
+    const cat = base.categories[1]!.id
+    let s = reducer(base, {
+      type: 'saved/upsert',
+      saved: lunch({ categoryId: cat, installments: 10 }),
+    })
+    expect(parseAppData(JSON.parse(JSON.stringify(s)))).toEqual(s)
+    s = reducer(s, {
+      type: 'saved/update',
+      saved: { id: 's1', name: 'Laptop', description: '', type: 'out', installments: 3 },
+    })
+    expect(s.savedExpenses).toEqual([
+      { id: 's1', name: 'Laptop', description: '', type: 'out', installments: 3 },
+    ])
+  })
+
+  it('adds several movements at once', () => {
+    const base = seeded()
+    const tx = base.transactions[0]!
+    const s = reducer(base, {
+      type: 'tx/addMany',
+      txs: [
+        { ...tx, id: 'a', name: 'TV (1/2)' },
+        { ...tx, id: 'b', name: 'TV (2/2)' },
+      ],
+    })
+    expect(s.transactions.map((t) => t.id)).toEqual(['t1', 'a', 'b'])
+  })
+
   it('drops an unknown category key and keeps the category', () => {
     const s = seeded()
     const raw = JSON.parse(JSON.stringify(s))
@@ -134,6 +176,27 @@ describe('saved movements', () => {
       }),
     ],
     [
+      'one installment',
+      (d: AppData, c: string) => ({
+        ...d,
+        savedExpenses: [lunch({ categoryId: c, installments: 1 })],
+      }),
+    ],
+    [
+      'too many installments',
+      (d: AppData, c: string) => ({
+        ...d,
+        savedExpenses: [lunch({ categoryId: c, installments: 121 })],
+      }),
+    ],
+    [
+      'fractional installments',
+      (d: AppData, c: string) => ({
+        ...d,
+        savedExpenses: [lunch({ categoryId: c, installments: 2.5 })],
+      }),
+    ],
+    [
       'duplicate names',
       (d: AppData, c: string) => ({
         ...d,
@@ -153,6 +216,100 @@ describe('saved movements', () => {
   ])('rejects saved movements with %s', (_, make) => {
     const s = seeded()
     expect(parseAppData(JSON.parse(JSON.stringify(make(s, s.categories[1]!.id))))).toBeNull()
+  })
+})
+
+describe('plans', () => {
+  function withPlan(): AppData {
+    const base = seeded()
+    const plan: Plan = {
+      id: 'pl1',
+      walletId: 'w1',
+      name: 'TV',
+      description: '',
+      categoryId: base.categories[1]!.id,
+      type: 'out',
+      kind: 'installments',
+      amount: 90000,
+      count: 3,
+      start: '2026-11-10',
+    }
+    const first: Transaction = {
+      id: 'tv0',
+      walletId: 'w1',
+      name: 'TV (1/3)',
+      description: '',
+      categoryId: plan.categoryId,
+      type: 'out',
+      amount: 30000,
+      date: '2026-11-10',
+      planId: 'pl1',
+      occurrence: 0,
+    }
+    return reducer(base, { type: 'plan/add', plan, first })
+  }
+
+  it('adds a plan with its first movement, stops it, and keeps its category', () => {
+    let s = withPlan()
+    expect(s.plans).toHaveLength(1)
+    expect(s.transactions.at(-1)?.planId).toBe('pl1')
+    expect(isCategoryUsed(s, s.plans[0]!.categoryId)).toBe(true)
+    s = reducer(s, { type: 'plan/cancel', id: 'pl1' })
+    expect(s.plans[0]!.cancelled).toBe(true)
+    expect(reducer(s, { type: 'wallet/delete', id: 'w1' }).plans).toEqual([])
+  })
+
+  it('round-trips plans and loads files without them', () => {
+    const s = reducer(withPlan(), { type: 'plan/cancel', id: 'pl1' })
+    expect(parseAppData(JSON.parse(JSON.stringify(s)))).toEqual(s)
+    const old = JSON.parse(JSON.stringify(seeded()))
+    delete old.plans
+    expect(parseAppData(old)?.plans).toEqual([])
+  })
+
+  it.each([
+    ['plans not a list', (d: AppData) => ({ ...d, plans: {} })],
+    ['repeat with a count', (d: AppData) => ({ ...d, plans: [{ ...d.plans[0], kind: 'repeat' }] })],
+    [
+      'installments without a count',
+      (d: AppData) => ({ ...d, plans: [{ ...d.plans[0], count: undefined }] }),
+    ],
+    [
+      'an amount below one cent each',
+      (d: AppData) => ({ ...d, plans: [{ ...d.plans[0], amount: 2 }] }),
+    ],
+    ['an unknown kind', (d: AppData) => ({ ...d, plans: [{ ...d.plans[0], kind: 'weekly' }] })],
+    ['a missing wallet', (d: AppData) => ({ ...d, plans: [{ ...d.plans[0], walletId: 'nope' }] })],
+    [
+      'a movement with an occurrence but no plan',
+      (d: AppData) => ({
+        ...d,
+        transactions: d.transactions.map((t) => (t.planId ? { ...t, planId: undefined } : t)),
+      }),
+    ],
+    [
+      'a movement for an unknown plan',
+      (d: AppData) => ({
+        ...d,
+        transactions: d.transactions.map((t) => (t.planId ? { ...t, planId: 'zz' } : t)),
+      }),
+    ],
+    [
+      'an occurrence past the last installment',
+      (d: AppData) => ({
+        ...d,
+        transactions: d.transactions.map((t) => (t.planId ? { ...t, occurrence: 3 } : t)),
+      }),
+    ],
+    [
+      'the same occurrence twice',
+      (d: AppData) => ({
+        ...d,
+        transactions: [...d.transactions, { ...d.transactions.at(-1)!, id: 'dup' }],
+      }),
+    ],
+  ])('rejects %s', (_, make) => {
+    expect(parseAppData(JSON.parse(JSON.stringify(make(withPlan()))))).toBeNull()
   })
 })
 

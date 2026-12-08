@@ -189,10 +189,6 @@ p {
   align-items: center;
 }
 
-.row-end {
-  align-items: flex-end;
-}
-
 .stack {
   display: flex;
   flex-direction: column;
@@ -394,6 +390,28 @@ p {
   color: var(--color-error);
 }
 
+/*
+ * Space for messages is kept even when empty, so a hint, error or notice appearing never
+ * pushes what is below. Fields side by side in a form keep two lines (messages wrap there).
+ */
+.field-msg,
+.status-line {
+  min-height: var(--message-line);
+  font-size: var(--font-size-body-sm);
+  line-height: var(--line-height-body-sm);
+}
+
+.form-grid .field:not(.span-all) .field-msg,
+.field-msg-2,
+.status-line-2 {
+  min-height: calc(2 * var(--message-line));
+}
+
+/* Hidden but still taking its place in the layout. */
+.keep-space {
+  visibility: hidden;
+}
+
 .input,
 .select,
 .textarea {
@@ -420,6 +438,20 @@ p {
 .textarea {
   min-height: 64px;
   resize: vertical;
+}
+
+/* A control and its button on one line, with the field's message under both. */
+.field-control-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+}
+
+.field-control-row > .input {
+  flex: 1 1 200px;
+  width: auto;
+  max-width: 320px;
 }
 
 .form-grid {
@@ -470,9 +502,11 @@ legend {
 
 /* ---------- Dialog ---------- */
 
+/* Held near the top, not centered: when its content grows it extends down and never jumps. */
 .dialog {
   width: min(560px, calc(100vw - 2 * var(--space-md)));
-  max-height: calc(100vh - 2 * var(--space-md));
+  max-height: calc(100vh - 2 * var(--space-xl));
+  margin: var(--space-xl) auto auto;
   padding: var(--space-lg);
   color: var(--color-on-surface);
   background: var(--color-surface);
@@ -550,6 +584,77 @@ legend {
   align-items: center;
 }
 
+/* ---------- Tabs ---------- */
+
+.tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.tab-list {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.tab {
+  padding: var(--space-sm) var(--space-md);
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-on-surface-muted);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  transition: background-color var(--motion-fast);
+}
+
+.tab:hover {
+  background: var(--color-hover);
+}
+
+.tab[aria-selected='true'] {
+  color: var(--color-on-surface);
+  box-shadow: inset 0 -3px 0 var(--color-primary);
+}
+
+/* ---------- Pending ---------- */
+
+.pending-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Name and amount on the first line, the add buttons always on the second. */
+.pending-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-sm) var(--space-md);
+  align-items: start;
+  padding: var(--space-sm) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.pending-item > .actions {
+  grid-column: 1 / -1;
+}
+
+.pending-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.pending-name {
+  font-weight: 600;
+}
+
+.pending-overdue {
+  color: var(--color-warning);
+}
+
 /* ---------- Charts ---------- */
 
 .chart-row {
@@ -603,9 +708,20 @@ legend {
   align-items: center;
 }
 
-/* Suggestions under a text field (saved movements). Inline, so a dialog never clips it. */
+/* Suggestions under a text field (saved movements), floating over the form below it. */
+.combo {
+  position: relative;
+}
+
 .combo-list {
+  position: absolute;
+  top: calc(100% + var(--space-xs));
+  right: 0;
+  left: 0;
+  z-index: 1;
+  max-height: 240px;
   margin: 0;
+  overflow-y: auto;
   padding: var(--space-xs);
   list-style: none;
   background: var(--color-surface);
@@ -652,6 +768,11 @@ legend {
 
   .combo-option[aria-selected='true'] {
     outline-color: Highlight;
+  }
+
+  .tab[aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }
 

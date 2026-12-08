@@ -5,6 +5,10 @@ interface Props {
   error?: string
   hint?: string
   className?: string
+  /** A button shown on the control's line, so the message goes under both. */
+  trailing?: ReactNode
+  /** For a control that never shows a hint or an error: no message line is kept. */
+  noMessage?: boolean
   children: (props: {
     id: string
     'aria-invalid': boolean
@@ -12,30 +16,36 @@ interface Props {
   }) => ReactNode
 }
 
-/** Label, control, hint and error, wired together for screen readers. */
-export function Field({ label, error, hint, className, children }: Props) {
+/**
+ * Label, control and one message line, wired together for screen readers. The line is
+ * always there (empty when there is nothing to say) and an error takes the hint's place,
+ * so a message never pushes the rest of the form.
+ */
+export function Field({ label, error, hint, className, trailing, noMessage, children }: Props) {
   const id = useId()
-  const hintId = `${id}-hint`
-  const errorId = `${id}-error`
-  const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(' ')
+  const msgId = `${id}-msg`
+  const message = noMessage ? undefined : (error ?? hint)
+  const control = children({
+    id,
+    'aria-invalid': Boolean(error),
+    'aria-describedby': message ? msgId : undefined,
+  })
   return (
     <div className={`field ${className ?? ''}`}>
       <label className="field-label" htmlFor={id}>
         {label}
       </label>
-      {children({
-        id,
-        'aria-invalid': Boolean(error),
-        'aria-describedby': describedBy || undefined,
-      })}
-      {hint && (
-        <span id={hintId} className="field-hint">
-          {hint}
-        </span>
+      {trailing ? (
+        <div className="field-control-row">
+          {control}
+          {trailing}
+        </div>
+      ) : (
+        control
       )}
-      {error && (
-        <span id={errorId} className="field-error">
-          {error}
+      {!noMessage && (
+        <span id={msgId} className={`field-msg ${error ? 'field-error' : 'field-hint'}`}>
+          {message}
         </span>
       )}
     </div>

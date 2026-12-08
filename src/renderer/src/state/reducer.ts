@@ -3,6 +3,7 @@ import type {
   Category,
   Language,
   Period,
+  Plan,
   SavedExpense,
   Settings,
   Transaction,
@@ -30,6 +31,7 @@ export function initialData(lang: Language = 'en'): AppData {
     periods: [],
     transactions: [],
     savedExpenses: [],
+    plans: [],
   }
 }
 
@@ -48,8 +50,14 @@ export type Action =
   | { type: 'tx/add'; tx: Transaction }
   | { type: 'tx/update'; tx: Transaction }
   | { type: 'tx/delete'; id: string }
+  /** Installments: several movements added at once. */
+  | { type: 'tx/addMany'; txs: Transaction[] }
   /** Adds a saved movement, or replaces the one with the same name (case ignored). */
   | { type: 'saved/upsert'; saved: SavedExpense }
+  | { type: 'saved/update'; saved: SavedExpense }
+  /** A new plan with its first occurrence, already a movement. */
+  | { type: 'plan/add'; plan: Plan; first: Transaction }
+  | { type: 'plan/cancel'; id: string }
   | { type: 'saved/delete'; id: string }
 
 const replaceById = <T extends { id: string }>(list: T[], item: T): T[] =>
@@ -58,7 +66,8 @@ const replaceById = <T extends { id: string }>(list: T[], item: T): T[] =>
 export function isCategoryUsed(data: AppData, id: string): boolean {
   return (
     data.transactions.some((t) => t.categoryId === id) ||
-    data.savedExpenses.some((x) => x.categoryId === id)
+    data.savedExpenses.some((x) => x.categoryId === id) ||
+    data.plans.some((x) => x.categoryId === id)
   )
 }
 
@@ -110,6 +119,7 @@ export function reducer(state: AppData, action: Action): AppData {
         wallets: state.wallets.filter((w) => w.id !== action.id),
         periods: state.periods.filter((p) => p.walletId !== action.id),
         transactions: state.transactions.filter((t) => t.walletId !== action.id),
+        plans: state.plans.filter((x) => x.walletId !== action.id),
       }
     case 'period/add':
       return { ...state, periods: [...state.periods, action.period] }
@@ -120,6 +130,8 @@ export function reducer(state: AppData, action: Action): AppData {
       return { ...state, periods: state.periods.filter((p) => p.id !== action.id) }
     case 'tx/add':
       return { ...state, transactions: [...state.transactions, action.tx] }
+    case 'tx/addMany':
+      return { ...state, transactions: [...state.transactions, ...action.txs] }
     case 'tx/update':
       return { ...state, transactions: replaceById(state.transactions, action.tx) }
     case 'tx/delete':
@@ -132,6 +144,19 @@ export function reducer(state: AppData, action: Action): AppData {
         savedExpenses: replaceById(state.savedExpenses, { ...action.saved, id: old.id }),
       }
     }
+    case 'saved/update':
+      return { ...state, savedExpenses: replaceById(state.savedExpenses, action.saved) }
+    case 'plan/add':
+      return {
+        ...state,
+        plans: [...state.plans, action.plan],
+        transactions: [...state.transactions, action.first],
+      }
+    case 'plan/cancel':
+      return {
+        ...state,
+        plans: state.plans.map((x) => (x.id === action.id ? { ...x, cancelled: true } : x)),
+      }
     case 'saved/delete':
       return { ...state, savedExpenses: state.savedExpenses.filter((x) => x.id !== action.id) }
   }

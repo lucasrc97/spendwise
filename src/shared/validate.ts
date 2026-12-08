@@ -1,4 +1,4 @@
-import type { AppData, Category, Period, SavedExpense, Transaction, Wallet } from './types'
+import type { AppData, Category, Period, Plan, SavedExpense, Transaction, Wallet } from './types'
 import { DEFAULT_LANGUAGE, isLanguage } from './language'
 import { isCategoryKey } from './categories'
 
@@ -6,6 +6,8 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const CURRENCY_RE = /^[A-Z]{3}$/
 const MAX_TEXT = 500
 export const PALETTE_SIZE = 8
+/** Most installments one movement can be split into. */
+export const MAX_INSTALLMENTS = 120
 
 type Rec = Record<string, unknown>
 
@@ -68,8 +70,43 @@ function isTransaction(v: unknown): v is Transaction {
     (v.type === 'in' || v.type === 'out') &&
     Number.isSafeInteger(v.amount) &&
     (v.amount as number) > 0 &&
-    isIsoDate(v.date)
+    isIsoDate(v.date) &&
+    // Both or neither: a movement either belongs to a plan occurrence or not.
+    (v.planId === undefined) === (v.occurrence === undefined) &&
+    (v.planId === undefined || isId(v.planId)) &&
+    (v.occurrence === undefined ||
+      (Number.isInteger(v.occurrence) && (v.occurrence as number) >= 0))
   )
+}
+
+function isPlan(v: unknown): v is Plan {
+  if (!(
+    isRec(v) &&
+    isId(v.id) &&
+    isId(v.walletId) &&
+    isText(v.name, 80) &&
+    (v.name as string).trim().length > 0 &&
+    isText(v.description) &&
+    isId(v.categoryId) &&
+    (v.type === 'in' || v.type === 'out') &&
+    Number.isSafeInteger(v.amount) &&
+    (v.amount as number) > 0 &&
+    isIsoDate(v.start) &&
+    (v.cancelled === undefined || v.cancelled === true)
+  )) {
+    return false
+  }
+  if (v.kind === 'repeat') return v.count === undefined
+  // Every installment must be at least one minor unit.
+  return (
+    v.kind === 'installments' &&
+    isInstallmentCount(v.count) &&
+    (v.amount as number) >= (v.count as number)
+  )
+}
+
+export function isInstallmentCount(v: unknown): v is number {
+  return Number.isInteger(v) && (v as number) >= 2 && (v as number) <= MAX_INSTALLMENTS
 }
 
 function isSavedExpense(v: unknown): v is SavedExpense {
@@ -79,10 +116,10 @@ function isSavedExpense(v: unknown): v is SavedExpense {
     isText(v.name, 80) &&
     (v.name as string).trim().length > 0 &&
     isText(v.description) &&
-    isId(v.categoryId) &&
+    (v.categoryId === undefined || isId(v.categoryId)) &&
     (v.type === 'in' || v.type === 'out') &&
-    Number.isSafeInteger(v.amount) &&
-    (v.amount as number) > 0
+    (v.amount === undefined || (Number.isSafeInteger(v.amount) && (v.amount as number) > 0)) &&
+    (v.installments === undefined || isInstallmentCount(v.installments))
   )
 }
 
@@ -95,6 +132,7 @@ function isConsistent(
   periods: Period[],
   transactions: Transaction[],
   saved: SavedExpense[],
+  plans: Plan[],
 ): boolean {
   if (
     !allUnique(categories.map((c) => c.id)) ||
@@ -102,7 +140,8 @@ function isConsistent(
     !allUnique(periods.map((p) => p.id)) ||
     !allUnique(transactions.map((t) => t.id)) ||
     !allUnique(saved.map((x) => x.id)) ||
-    !allUnique(saved.map((x) => x.name.trim().toLowerCase()))
+    !allUnique(saved.map((x) => x.name.trim().toLowerCase())) ||
+    !allUnique(plans.map((x) => x.id))
   ) {
     return false
   }
@@ -112,7 +151,21 @@ function isConsistent(
   if (!transactions.every((t) => walletIds.has(t.walletId) && categoryIds.has(t.categoryId))) {
     return false
   }
-  if (!saved.every((x) => categoryIds.has(x.categoryId))) return false
+  if (!saved.every((x) => x.categoryId === undefined || categoryIds.has(x.categoryId))) {
+    return false
+  }
+  const planById = new Map(plans.map((x) => [x.id, x]))
+  if (!plans.every((x) => walletIds.has(x.walletId) && categoryIds.has(x.categoryId))) {
+    return false
+  }
+  // A plan movement points to a plan of its wallet, an occurrence that exists, at most once.
+  const linked = transactions.filter((t) => t.planId !== undefined)
+  for (const t of linked) {
+    const plan = planById.get(t.planId as string)
+    if (!plan || plan.walletId !== t.walletId) return false
+    if (plan.count !== undefined && (t.occurrence as number) >= plan.count) return false
+  }
+  if (!allUnique(linked.map((t) => `${t.planId}#${t.occurrence}`))) return false
   const sorted = [...periods].sort((a, b) =>
     a.walletId === b.walletId ? (a.start < b.start ? -1 : 1) : a.walletId < b.walletId ? -1 : 1,
   )
@@ -141,16 +194,20 @@ export function parseAppData(v: unknown): AppData | null {
   // Added in 0.3.0: older files have no saved expenses.
   if (v.savedExpenses !== undefined && !Array.isArray(v.savedExpenses)) return null
   const saved = (v.savedExpenses ?? []) as unknown[]
+  // Added in 0.4.0: older files have no plans.
+  if (v.plans !== undefined && !Array.isArray(v.plans)) return null
+  const plans = (v.plans ?? []) as unknown[]
   if (
     !categories.every(isCategory) ||
     !wallets.every(isWallet) ||
     !periods.every(isPeriod) ||
     !transactions.every(isTransaction) ||
-    !saved.every(isSavedExpense)
+    !saved.every(isSavedExpense) ||
+    !plans.every(isPlan)
   ) {
     return null
   }
-  if (!isConsistent(categories, wallets, periods, transactions, saved)) return null
+  if (!isConsistent(categories, wallets, periods, transactions, saved, plans)) return null
   // Rebuilt field by field, so unknown keys in an imported file are dropped.
   return {
     version: 1,
@@ -168,7 +225,7 @@ export function parseAppData(v: unknown): AppData | null {
       end,
     })),
     transactions: transactions.map(
-      ({ id, walletId, name, description, categoryId, type, amount, date }) => ({
+      ({
         id,
         walletId,
         name,
@@ -177,15 +234,58 @@ export function parseAppData(v: unknown): AppData | null {
         type,
         amount,
         date,
+        planId,
+        occurrence,
+      }) => ({
+        id,
+        walletId,
+        name,
+        description,
+        categoryId,
+        type,
+        amount,
+        date,
+        ...(planId !== undefined && { planId, occurrence }),
       }),
     ),
-    savedExpenses: saved.map(({ id, name, description, categoryId, type, amount }) => ({
-      id,
-      name,
-      description,
-      categoryId,
-      type,
-      amount,
-    })),
+    // Fields that are not set are left out rather than stored as undefined.
+    savedExpenses: saved.map(
+      ({ id, name, description, categoryId, type, amount, installments }) => ({
+        id,
+        name,
+        description,
+        type,
+        ...(categoryId !== undefined && { categoryId }),
+        ...(amount !== undefined && { amount }),
+        ...(installments !== undefined && { installments }),
+      }),
+    ),
+    plans: plans.map(
+      ({
+        id,
+        walletId,
+        name,
+        description,
+        categoryId,
+        type,
+        kind,
+        amount,
+        count,
+        start,
+        cancelled,
+      }) => ({
+        id,
+        walletId,
+        name,
+        description,
+        categoryId,
+        type,
+        kind,
+        amount,
+        start,
+        ...(count !== undefined && { count }),
+        ...(cancelled && { cancelled }),
+      }),
+    ),
   }
 }

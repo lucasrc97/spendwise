@@ -100,6 +100,16 @@ System font stack. `figure-lg` for summary tiles; numbers use tabular figures.
 Sidebar (wallets, settings) beside the content from 720px; below 720px the sidebar
 stacks above the content. Content max width 1100px.
 
+**Stable layout.** Nothing that appears after an action may push the rest of the screen:
+
+- Every field keeps one message line (two for fields side by side in a form) even when empty;
+  an error replaces the hint in that line. A control that never has a message opts out.
+- Notices ("Added …") and section errors have a reserved line (`.status-line`).
+- Dialogs sit `spacing.xl` from the top, not centered, and scroll inside past the window height.
+- Optional fields that appear on a choice (new category) keep their place while hidden.
+- Pop-up lists (saved-movement suggestions) float over the form.
+- Alternative views of the same data (movements and chart) are tabs, not stacked sections.
+
 ## Elevation & Depth
 
 Flat: cards are `surface` on `background` with a 1px `border`. No shadows except dialogs.
@@ -117,7 +127,10 @@ Only hover/focus color transitions (120ms ease-out); disabled when `prefers-redu
 English and Brazilian Portuguese, sentence case. Terms: **Wallet** / **Carteira**,
 **Period** / **Período** (with open and close dates), **Movement** / **Movimentação**
 (an income or expense entry), **Income** / **Entrada**, **Expense** / **Saída**,
-**Category** / **Categoria**. Buttons start with a verb ("Add movement" / "Adicionar
+**Category** / **Categoria**, **Installments** / **Parcelas** (shown as "Laptop (1/3)" and
+"12×"), **Repeat every month** / **Repetir todo mês**, **Pending** / **Pendências**, **Due** /
+**Marcada para**, **Overdue** / **Atrasada**, **Stop charge** / **Parar cobrança** (not "Cancel",
+so it is not confused with the dialog's Cancel button), **Pay off** / **Quitar**. Buttons start with a verb ("Add movement" / "Adicionar
 movimentação", "Save" / "Salvar", "Delete wallet" / "Excluir carteira"). Language names
 are shown in their own language ("English", "Português (Brasil)"). One exception to the
 verb rule, by the owner's request: the "Restart required" dialog confirms with **OK**.
@@ -178,6 +191,16 @@ components:
   empty-state:
     textColor: '{colors.light.on-surface-muted}'
     padding: 24px
+  tabs:
+    typography: '{typography.label-md}'
+    textColor: '{colors.light.on-surface-muted}'
+    padding: 8px 16px
+  tab-selected:
+    textColor: '{colors.light.on-surface}'
+    indicator: 3px bottom bar in '{colors.light.primary}'
+  pending-item:
+    layout: name and due line with the signed amount on the first line; add buttons on the second
+    overdue: '{colors.warning}' bold "Overdue" / "Atrasada"
   combobox-list:
     backgroundColor: '{colors.light.surface}'
     rounded: '{rounded.md}'
@@ -193,6 +216,9 @@ name in `label` weight and a muted `body-sm` line with category, type and amount
 the field: arrow keys move the active option (hover overlay plus a 2px focus outline), Enter
 chooses, Escape closes only the list. Terms: **Saved movement** / **Movimentação salva**,
 checkbox **Save for next time** / **Salvar para as próximas vezes**.
+
+**Not set.** In tables, an empty optional value shows an em dash (`—`, hidden from
+screen readers) followed by visually hidden "Not set" / "Não definido" text.
 
 ## Do's and Don'ts
 

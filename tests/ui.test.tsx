@@ -161,10 +161,12 @@ describe('SpendWise UI', () => {
   })
 
   it('shows period totals, the pie and its table, accessibly', async () => {
+    const user = userEvent.setup()
     const { api } = memoryApi(seeded())
     const { container } = renderApp(api)
     const tiles = await screen.findByRole('region', { name: 'Period totals' })
     expect(within(tiles).getByText(/5,000\.00/)).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Chart' }))
     expect(screen.getByRole('img', { name: /Expenses by category, Current/ })).toBeInTheDocument()
     const catTable = screen.getByRole('table', { name: /Expenses by category, Current/ })
     expect(within(catTable).getByText('Food')).toBeInTheDocument()
@@ -544,5 +546,556 @@ describe('Category names', () => {
     )
     expect(screen.getByRole('textbox', { name: 'Nome da categoria Salário' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Nome da categoria Academia' })).toBeInTheDocument()
+  })
+})
+
+describe('Installments', () => {
+  it('adds the first installment now and keeps the rest as a plan', async () => {
+    const user = userEvent.setup()
+    const { api, state } = memoryApi(seeded())
+    const { container } = renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Add movement' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add movement' })
+
+    const count = within(dialog).getByLabelText('Installments')
+    expect(count).toHaveValue('1')
+    expect(count).toHaveAccessibleDescription('Use 1 for a single payment.')
+    await user.type(within(dialog).getByLabelText('Name'), 'Laptop')
+    await user.type(within(dialog).getByLabelText(/Amount/), '1000')
+    await user.clear(count)
+    await user.type(count, '3')
+    expect(within(dialog).getByLabelText(/Total amount/)).toHaveValue('1000')
+    expect(count).toHaveAccessibleDescription(/^1 × R\$\s?333\.34 \+ 2 × R\$\s?333\.33$/)
+    expect(
+      within(dialog).getByText(/^With 2 or more installments, the first is added now/),
+    ).toBeInTheDocument()
+    await expectNoAxeViolations(container)
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Save for next time' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Add movement' }))
+
+    expect(
+      await screen.findByText('Added "Laptop" (1/3). The other installments will show in Pending.'),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(state.saved?.transactions).toHaveLength(5))
+    const plan = state.saved!.plans[0]!
+    expect(plan).toEqual(
+      expect.objectContaining({ kind: 'installments', name: 'Laptop', amount: 100000, count: 3 }),
+    )
+    expect(state.saved!.transactions[4]).toEqual(
+      expect.objectContaining({
+        name: 'Laptop (1/3)',
+        amount: 33334,
+        date: plan.start,
+        planId: plan.id,
+        occurrence: 0,
+      }),
+    )
+    expect(state.saved?.savedExpenses).toEqual([
+      expect.objectContaining({ name: 'Laptop', amount: 100000, installments: 3 }),
+    ])
+  })
+
+  it('refuses an invalid count or an amount too small to split', async () => {
+    const user = userEvent.setup()
+    const { api } = memoryApi(seeded())
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Add movement' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add movement' })
+    await user.type(within(dialog).getByLabelText('Name'), 'Gum')
+    await user.type(within(dialog).getByLabelText(/Amount/), '0,02')
+    const count = within(dialog).getByLabelText('Installments')
+    await user.clear(count)
+    await user.type(count, '0')
+    await user.click(within(dialog).getByRole('button', { name: 'Add movement' }))
+    expect(count).toHaveAccessibleDescription(/Enter a whole number from 1 to 120\./)
+    expect(count).toHaveFocus()
+    await user.clear(count)
+    await user.type(count, '3')
+    await user.click(within(dialog).getByRole('button', { name: 'Add movement' }))
+    expect(count).toHaveAccessibleDescription('The amount is too small for 3 installments.')
+    expect(screen.getByRole('dialog', { name: 'Add movement' })).toBeInTheDocument()
+  })
+
+  it('has no installments field when editing a movement', async () => {
+    const user = userEvent.setup()
+    const { api } = memoryApi(seeded())
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: /^Edit Groceries/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit movement' })
+    expect(within(dialog).queryByLabelText('Installments')).not.toBeInTheDocument()
+  })
+})
+
+describe('Editing saved movements', () => {
+  function withSaved(): AppData {
+    const data = seeded()
+    data.savedExpenses = [
+      {
+        id: 's1',
+        name: 'Rent',
+        description: 'Flat',
+        categoryId: data.categories[1]!.id,
+        type: 'out',
+        amount: 120000,
+      },
+      { id: 's2', name: 'Phone', description: '', type: 'out', amount: 5000 },
+    ]
+    return data
+  }
+
+  it('edits a saved movement and leaves fields empty', async () => {
+    const user = userEvent.setup()
+    const { api, state } = memoryApi(withSaved())
+    const { container } = renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    const section = screen.getByRole('region', { name: 'Saved movements' })
+    await user.click(within(section).getByRole('button', { name: 'Edit saved Rent' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit saved movement' })
+    await expectNoAxeViolations(container)
+
+    await user.clear(within(dialog).getByLabelText(/Total amount .*optional/))
+    await user.selectOptions(within(dialog).getByLabelText('Category (optional)'), 'None')
+    await user.clear(within(dialog).getByLabelText('Description (optional)'))
+    await user.type(within(dialog).getByLabelText('Installments (optional)'), '12')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(within(section).getByRole('status')).toHaveTextContent('Updated the saved "Rent".')
+    await waitFor(() =>
+      expect(state.saved?.savedExpenses[0]).toEqual({
+        id: 's1',
+        name: 'Rent',
+        description: '',
+        type: 'out',
+        installments: 12,
+      }),
+    )
+    const row = within(section).getByRole('row', { name: /Rent/ })
+    expect(within(row).getAllByText('Not set')).toHaveLength(2)
+    expect(within(row).getByText('12×')).toBeInTheDocument()
+  })
+
+  it('refuses a name another saved movement uses', async () => {
+    const user = userEvent.setup()
+    const { api } = memoryApi(withSaved())
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    await user.click(screen.getByRole('button', { name: 'Edit saved Rent' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit saved movement' })
+    const name = within(dialog).getByLabelText('Name')
+    await user.clear(name)
+    await user.type(name, ' phone ')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(name).toHaveAccessibleDescription('A saved movement with this name already exists.')
+  })
+
+  it('fills in only the fields a saved movement has', async () => {
+    const user = userEvent.setup()
+    const data = withSaved()
+    data.savedExpenses = [{ id: 's1', name: 'Rent', description: '', type: 'out', installments: 2 }]
+    const { api } = memoryApi(data)
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Add movement' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add movement' })
+    await user.type(within(dialog).getByLabelText(/Amount/), '50')
+    await user.type(within(dialog).getByLabelText('Description (optional)'), 'March')
+    await user.selectOptions(within(dialog).getByLabelText('Category'), 'Transport')
+    await user.type(within(dialog).getByLabelText('Name'), 're')
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('Rent')
+    expect(within(dialog).getByLabelText(/Total amount/)).toHaveValue('50')
+    expect(within(dialog).getByLabelText('Description (optional)')).toHaveValue('March')
+    expect(within(dialog).getByLabelText('Category')).toHaveDisplayValue('Transport')
+    expect(within(dialog).getByLabelText('Installments')).toHaveValue('2')
+  })
+})
+
+describe('Movement dates', () => {
+  it('refuses a date outside the period and keeps the dialog open', async () => {
+    const user = userEvent.setup()
+    const data = seeded()
+    const { api, state } = memoryApi(data)
+    renderApp(api)
+    const current = data.periods[1]!
+    await user.click(await screen.findByRole('button', { name: 'Add movement' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add movement' })
+    const date = within(dialog).getByLabelText('Date')
+    expect(date).toHaveAttribute('min', current.start)
+    expect(date).toHaveAttribute('max', current.end)
+
+    await user.type(within(dialog).getByLabelText('Name'), 'Late bill')
+    await user.type(within(dialog).getByLabelText(/Amount/), '10')
+    fireEvent.change(date, { target: { value: addDays(current.end, 1) } })
+    await user.click(within(dialog).getByRole('button', { name: 'Add movement' }))
+
+    expect(screen.getByRole('dialog', { name: 'Add movement' })).toBeInTheDocument()
+    expect(date).toHaveAccessibleDescription(/^Choose a date in this period: .+\.$/)
+    expect(date).toHaveFocus()
+    expect(state.saved?.transactions ?? data.transactions).toHaveLength(4)
+
+    fireEvent.change(date, { target: { value: current.end } })
+    await user.click(within(dialog).getByRole('button', { name: 'Add movement' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    const table = screen.getByRole('table', { name: /Movements in this period/ })
+    expect(within(table).getByText('Late bill')).toBeInTheDocument()
+  })
+
+  it('checks only the first installment against the period', async () => {
+    const user = userEvent.setup()
+    const data = seeded()
+    const { api, state } = memoryApi(data)
+    renderApp(api)
+    const current = data.periods[1]!
+    await user.click(await screen.findByRole('button', { name: 'Add movement' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add movement' })
+    await user.type(within(dialog).getByLabelText('Name'), 'Sofa')
+    await user.type(within(dialog).getByLabelText(/Amount/), '900')
+    const count = within(dialog).getByLabelText('Installments')
+    await user.clear(count)
+    await user.type(count, '3')
+    fireEvent.change(within(dialog).getByLabelText('Date'), { target: { value: current.start } })
+    await user.click(within(dialog).getByRole('button', { name: 'Add movement' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(state.saved?.transactions).toHaveLength(5))
+    expect(state.saved!.plans[0]!.start).toBe(current.start)
+  })
+
+  it('refuses moving an edited movement out of the period', async () => {
+    const user = userEvent.setup()
+    const data = seeded()
+    const { api } = memoryApi(data)
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: /^Edit Groceries/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit movement' })
+    const date = within(dialog).getByLabelText('Date')
+    fireEvent.change(date, { target: { value: addDays(data.periods[1]!.start, -1) } })
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(screen.getByRole('dialog', { name: 'Edit movement' })).toBeInTheDocument()
+    expect(date).toHaveAccessibleDescription(/^Choose a date in this period/)
+  })
+})
+
+describe('Stable layout', () => {
+  it('shows movements and the chart in tabs, usable with the keyboard', async () => {
+    const user = userEvent.setup()
+    const { api } = memoryApi(seeded())
+    const { container } = renderApp(api)
+    const list = await screen.findByRole('tablist', { name: 'Period details' })
+    const [movements, pending, chart] = within(list).getAllByRole('tab')
+    expect(pending).toHaveTextContent('Pending')
+    expect(movements).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tabpanel', { name: 'Movements' })).toContainElement(
+      screen.getByRole('table', { name: /Movements in this period/ }),
+    )
+    expect(screen.queryByRole('img', { name: /by category/ })).not.toBeInTheDocument()
+    // The expenses/income switch belongs to the chart.
+    expect(screen.queryByRole('radio', { name: 'Income' })).not.toBeInTheDocument()
+
+    movements!.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(pending).toHaveFocus()
+    await user.keyboard('{ArrowRight}')
+    expect(chart).toHaveFocus()
+    expect(chart).toHaveAttribute('aria-selected', 'true')
+    const panel = screen.getByRole('tabpanel', { name: 'Chart' })
+    expect(within(panel).getByRole('img', { name: /Expenses by category/ })).toBeInTheDocument()
+    await user.click(within(panel).getByRole('radio', { name: 'Income' }))
+    expect(within(panel).getByRole('img', { name: /Income by category/ })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('table', { name: /Movements in this period/ }),
+    ).not.toBeInTheDocument()
+    await expectNoAxeViolations(container)
+
+    chart!.focus()
+    await user.keyboard('{Home}')
+    expect(movements).toHaveFocus()
+    await user.keyboard('{End}')
+    expect(chart).toHaveFocus()
+  })
+
+  it('keeps a line for each field message, and an error takes the hint’s place', async () => {
+    const user = userEvent.setup()
+    const { api } = memoryApi(seeded())
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Add movement' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add movement' })
+    const date = within(dialog).getByLabelText('Date')
+    // No message yet, but its line is already there.
+    expect(date.closest('.field')!.querySelector('.field-msg')).toBeEmptyDOMElement()
+
+    const amount = within(dialog).getByLabelText(/Amount/)
+    expect(amount).toHaveAccessibleDescription('Use . or , for decimals')
+    await user.click(within(dialog).getByRole('button', { name: 'Add movement' }))
+    expect(amount).toHaveAccessibleDescription(/^Enter an amount greater than zero/)
+    expect(amount.closest('.field')!.querySelectorAll('.field-msg')).toHaveLength(1)
+  })
+
+  it('keeps the place of the new category field while it is hidden', async () => {
+    const user = userEvent.setup()
+    const { api } = memoryApi(seeded())
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Add movement' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add movement' })
+    const input = within(dialog).getByLabelText('New category name')
+    expect(input).toBeDisabled()
+    expect(input.closest('.keep-space')).not.toBeNull()
+    await user.selectOptions(within(dialog).getByLabelText('Category'), '+ New category…')
+    expect(input).toBeEnabled()
+    expect(input.closest('.keep-space')).toBeNull()
+  })
+
+  it('floats the saved-movement suggestions over the form', async () => {
+    const user = userEvent.setup()
+    const data = seeded()
+    data.savedExpenses = [{ id: 's1', name: 'Rent', description: '', type: 'out', amount: 100 }]
+    const { api } = memoryApi(data)
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Add movement' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add movement' })
+    await user.type(within(dialog).getByLabelText('Name'), 'r')
+    const list = within(dialog).getByRole('listbox', { name: 'Saved movements' })
+    expect(list.parentElement).toHaveClass('combo')
+    expect(list).toHaveClass('combo-list')
+  })
+
+  it('shows a category rename error under the table, linked to its field', async () => {
+    const user = userEvent.setup()
+    const { api } = memoryApi(seeded())
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    const input = screen.getByRole('textbox', { name: 'Name of category Food' })
+    await user.clear(input)
+    await user.type(input, 'bills{Enter}')
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('Name already used.')
+    expect(input).toHaveAccessibleDescription('Name already used.')
+    expect(input.closest('tr')).not.toContainElement(alert)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows the installment split when editing a saved movement', async () => {
+    const user = userEvent.setup()
+    const data = seeded()
+    data.savedExpenses = [
+      { id: 's1', name: 'TV', description: '', type: 'out', amount: 100000, installments: 3 },
+    ]
+    const { api } = memoryApi(data)
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    await user.click(screen.getByRole('button', { name: 'Edit saved TV' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit saved movement' })
+    const count = within(dialog).getByLabelText('Installments (optional)')
+    expect(count).toHaveAccessibleDescription(/^1 × R\$\s?333\.34 \+ 2 × R\$\s?333\.33$/)
+    await user.clear(count)
+    await user.type(count, '4')
+    expect(count).toHaveAccessibleDescription(/^4 × R\$\s?250\.00$/)
+    await user.clear(within(dialog).getByLabelText(/Total amount/))
+    expect(count).toHaveAccessibleDescription('Leave empty or 1 for a single payment.')
+  })
+})
+
+describe('Pending charges', () => {
+  /** A plan started in the previous period, with its first occurrence already added. */
+  function withPlan(kind: 'installments' | 'repeat', startOffsetDays = 9): AppData {
+    const data = seeded()
+    const prev = data.periods[0]!
+    const start = addDays(prev.start, startOffsetDays)
+    const plan: AppData['plans'][number] = {
+      id: 'pl1',
+      walletId: 'w1',
+      name: kind === 'repeat' ? 'Rent' : 'TV',
+      description: '',
+      categoryId: data.categories[1]!.id,
+      type: 'out',
+      kind,
+      amount: kind === 'repeat' ? 120000 : 90000,
+      ...(kind === 'installments' && { count: 3 }),
+      start,
+    }
+    data.plans = [plan]
+    data.transactions.push({
+      id: 'first',
+      walletId: 'w1',
+      name: kind === 'repeat' ? 'Rent' : 'TV (1/3)',
+      description: '',
+      categoryId: plan.categoryId,
+      type: 'out',
+      amount: kind === 'repeat' ? 120000 : 30000,
+      date: start,
+      planId: 'pl1',
+      occurrence: 0,
+    })
+    return data
+  }
+
+  it('lists what is due in the period and adds it on the due date or the first day', async () => {
+    const user = userEvent.setup()
+    const data = withPlan('installments')
+    const current = data.periods[1]!
+    const due = addMonths(data.plans[0]!.start, 1)
+    const { api, state } = memoryApi(data)
+    const { container } = renderApp(api)
+
+    const tab = await screen.findByRole('tab', { name: 'Pending (1)' })
+    await user.click(tab)
+    const panel = screen.getByRole('tabpanel', { name: 'Pending (1)' })
+    const item = within(panel).getByRole('listitem')
+    expect(item).toHaveTextContent('TV (2/3)')
+    expect(item).toHaveTextContent(/Due /)
+    expect(item).not.toHaveTextContent('Overdue')
+    await expectNoAxeViolations(container)
+
+    await user.click(within(item).getByRole('button', { name: /^Add TV \(2\/3\) on the due date/ }))
+    expect(await screen.findByText(/^Added "TV \(2\/3\)" on /)).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Pending' })).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('tabpanel')).getByText('Nothing pending in this period.'),
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(state.saved?.transactions.at(-1)).toEqual(
+        expect.objectContaining({ name: 'TV (2/3)', amount: 30000, date: due, occurrence: 1 }),
+      ),
+    )
+    expect(due >= current.start && due <= current.end).toBe(true)
+  })
+
+  it('marks overdue occurrences and offers only the first day for them', async () => {
+    const user = userEvent.setup()
+    // Started a month before the previous period: one occurrence is overdue.
+    const data = withPlan('repeat', -25)
+    const current = data.periods[1]!
+    const { api, state } = memoryApi(data)
+    renderApp(api)
+    await user.click(await screen.findByRole('tab', { name: 'Pending (2)' }))
+    const [overdue, onTime] = within(screen.getByRole('tabpanel')).getAllByRole('listitem')
+    expect(overdue).toHaveTextContent('Every month')
+    expect(overdue).toHaveTextContent('Overdue')
+    expect(within(overdue!).queryByRole('button', { name: /due date/ })).not.toBeInTheDocument()
+    expect(onTime).not.toHaveTextContent('Overdue')
+
+    await user.click(within(overdue!).getByRole('button', { name: /^Add Rent on the first day/ }))
+    await waitFor(() =>
+      expect(state.saved?.transactions.at(-1)).toEqual(
+        expect.objectContaining({ name: 'Rent', date: current.start, occurrence: 1 }),
+      ),
+    )
+    expect(screen.getByRole('tab', { name: 'Pending (1)' })).toBeInTheDocument()
+  })
+
+  it('stops a charge so nothing more is pending', async () => {
+    const user = userEvent.setup()
+    const { api, state } = memoryApi(withPlan('repeat'))
+    renderApp(api)
+    await user.click(await screen.findByRole('tab', { name: 'Pending (1)' }))
+    const table = screen.getByRole('table', { name: 'Active installments and monthly charges' })
+    expect(within(table).getByText('Every month')).toBeInTheDocument()
+    expect(within(table).queryByRole('button', { name: /Pay off/ })).not.toBeInTheDocument()
+    await user.click(within(table).getByRole('button', { name: 'Stop charge Rent' }))
+    const dialog = screen.getByRole('dialog', { name: 'Stop this charge?' })
+    expect(dialog).toHaveAccessibleDescription(/will be cancelled/)
+    await user.click(within(dialog).getByRole('button', { name: 'Stop charge' }))
+    expect(await screen.findByText('Stopped the charge "Rent".')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Pending' })).toBeInTheDocument()
+    expect(screen.getByText(/^No active charges/)).toBeInTheDocument()
+    await waitFor(() => expect(state.saved?.plans[0]?.cancelled).toBe(true))
+    // Movements already added stay.
+    expect(state.saved?.transactions.some((t) => t.id === 'first')).toBe(true)
+  })
+
+  it('pays off the remaining installments on one date', async () => {
+    const user = userEvent.setup()
+    const data = withPlan('installments')
+    const current = data.periods[1]!
+    const { api, state } = memoryApi(data)
+    const { container } = renderApp(api)
+    await user.click(await screen.findByRole('tab', { name: 'Pending (1)' }))
+    const table = screen.getByRole('table', { name: 'Active installments and monthly charges' })
+    expect(within(table).getByText('1 of 3')).toBeInTheDocument()
+    await user.click(
+      within(table).getByRole('button', { name: 'Pay off the remaining installments of TV' }),
+    )
+    const dialog = screen.getByRole('dialog', { name: 'Pay off remaining installments' })
+    expect(dialog).toHaveTextContent(/Adds the 2 remaining installments \(R\$\s?600\.00\)/)
+    await expectNoAxeViolations(container)
+    const date = within(dialog).getByLabelText('Date')
+    fireEvent.change(date, { target: { value: addDays(current.end, 1) } })
+    await user.click(within(dialog).getByRole('button', { name: 'Add installments' }))
+    expect(date).toHaveAccessibleDescription(/^Choose a date in this period/)
+    fireEvent.change(date, { target: { value: current.start } })
+    await user.click(within(dialog).getByRole('button', { name: 'Add installments' }))
+    expect(
+      await screen.findByText('Added the 2 remaining installments of "TV".'),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(state.saved?.transactions).toHaveLength(7))
+    expect(state.saved!.transactions.slice(-2).map((t) => [t.name, t.date])).toEqual([
+      ['TV (2/3)', current.start],
+      ['TV (3/3)', current.start],
+    ])
+    expect(screen.getByText(/^No active charges/)).toBeInTheDocument()
+  })
+
+  it('creates a monthly charge from the movement form', async () => {
+    const user = userEvent.setup()
+    const { api, state } = memoryApi(seeded())
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Add movement' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add movement' })
+    await user.type(within(dialog).getByLabelText('Name'), 'Gym')
+    await user.type(within(dialog).getByLabelText(/Amount/), '99,90')
+    const count = within(dialog).getByLabelText('Installments')
+    const repeat = within(dialog).getByRole('checkbox', { name: 'Repeat every month' })
+    expect(repeat).toHaveAccessibleDescription(/every month until you stop it/)
+    await user.click(repeat)
+    expect(count).toBeDisabled()
+    expect(count).toHaveAccessibleDescription('Not used with "Repeat every month".')
+    await user.click(within(dialog).getByRole('button', { name: 'Add movement' }))
+    expect(
+      await screen.findByText(
+        'Added "Gym". It will show in Pending every month until you stop it.',
+      ),
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(state.saved?.plans).toEqual([
+        expect.objectContaining({ kind: 'repeat', name: 'Gym', amount: 9990 }),
+      ]),
+    )
+    expect(state.saved!.plans[0]!.count).toBeUndefined()
+    expect(state.saved!.transactions.at(-1)).toEqual(
+      expect.objectContaining({ name: 'Gym', planId: state.saved!.plans[0]!.id, occurrence: 0 }),
+    )
+  })
+
+  it('keeps an edited plan movement linked to its occurrence', async () => {
+    const user = userEvent.setup()
+    const data = withPlan('installments')
+    data.transactions.push({
+      id: 'second',
+      walletId: 'w1',
+      name: 'TV (2/3)',
+      description: '',
+      categoryId: data.categories[1]!.id,
+      type: 'out',
+      amount: 30000,
+      date: data.periods[1]!.start,
+      planId: 'pl1',
+      occurrence: 1,
+    })
+    const { api, state } = memoryApi(data)
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: /^Edit TV \(2\/3\)/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit movement' })
+    expect(
+      within(dialog).queryByRole('checkbox', { name: 'Repeat every month' }),
+    ).not.toBeInTheDocument()
+    const amount = within(dialog).getByLabelText(/Amount/)
+    await user.clear(amount)
+    await user.type(amount, '310')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(state.saved?.transactions.find((t) => t.id === 'second')).toEqual(
+        expect.objectContaining({ amount: 31000, planId: 'pl1', occurrence: 1 }),
+      ),
+    )
   })
 })

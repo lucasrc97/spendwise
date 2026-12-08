@@ -56,11 +56,6 @@ export function PeriodForm({ walletId, periods, initial, onSubmit, onClose }: Pr
   return (
     <Dialog title={editing ? t.periodForm.editTitle : t.periodForm.newTitle} onClose={onClose}>
       <form ref={formRef} className="stack" onSubmit={handleSubmit} noValidate>
-        {errors.form && (
-          <p className="alert" role="alert">
-            {errors.form}
-          </p>
-        )}
         <div className="form-grid">
           <Field label={t.periodForm.opening} error={errors.start}>
             {(p) => (
@@ -103,6 +98,14 @@ export function PeriodForm({ walletId, periods, initial, onSubmit, onClose }: Pr
               />
             )}
           </Field>
+        </div>
+        {/* Reserved above the buttons, so the overlap message moves nothing. */}
+        <div className="status-line status-line-2">
+          {errors.form && (
+            <p className="field-error" role="alert">
+              {errors.form}
+            </p>
+          )}
         </div>
         <div className="form-actions">
           <button type="button" className="btn" onClick={onClose}>

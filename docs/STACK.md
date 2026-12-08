@@ -17,6 +17,10 @@ movements (income/expense) by category and pie charts per period and across peri
 - README: English, short, essentials (default).
 - Commits: allowed on branch `feat/initial-app`, several by topic, Conventional Commits in English, real dates. No push, tag or release.
 - Saved movements (0.3.0): a "Save for next time" checkbox on the movement form, for income and expenses; typing a saved name in a new movement suggests it and fills in type, amount, category and description. Saved movements are global (not per wallet), matched by name with case ignored (saving the same name replaces it), and listed in Settings with a delete button. No suggestions while editing a movement.
+- Installments and monthly charges (0.4.0): an "Installments" field (1 = single payment, up to 120) and a "Repeat every month" checkbox when adding a movement; they are not used together. Either creates a plan (`plans` in the data). The first occurrence is added at once on the chosen date; occurrence k is due the same day k months later (clamped to short months). Installments split the total in whole cents with the remainder in the first and are named "Name (k/n)".
+- Pending (0.4.0): a "Pending (N)" tab in the period lists occurrences due up to the period's end that are not added yet, overdue ones included (marked, and only "Add on the first day", since movement dates must fall inside the period). Each can be added on the period's first day or on its due date. Occurrences are tracked by the movements that carry `planId` and `occurrence`, so deleting such a movement makes it pending again. Dates are a starting point: an added installment can be edited freely (pay early).
+- Charges (0.4.0): the Pending tab also lists active plans with "Stop" (cancels the plan: nothing more becomes pending; added movements stay) and, for installments, "Pay off" (adds every remaining installment on one date inside the period). Saved movements keep the installment count but not "Repeat every month" (not chosen at kickoff); there is no "skip this month".
+- Editing saved movements (0.4.0): an Edit button in Settings. Only the name is required; amount, category, description and installments can be empty, and an empty field leaves that field of the movement form as it is when the saved movement is used.
 - Category names (0.3.0): only the starter categories the user has not renamed follow the UI language; renamed and user-created categories keep their names.
 - Git identity: the repository needs the GitHub noreply email in its local config before committing (not provided at kickoff).
 
@@ -39,13 +43,14 @@ movements (income/expense) by category and pie charts per period and across peri
 
 - `src/main`: Electron main process and file storage. `src/preload`: the `window.spendwise` bridge. `src/shared`: types and data validation used by both sides. `src/renderer/src`: React app (`lib` = pure logic, `state` = reducer + store, `components` = UI).
 - Amounts are integer cents. Dates are `YYYY-MM-DD` strings without time zone.
-- Movements belong to a wallet and are matched to periods by date; periods in one wallet cannot overlap.
+- Movements belong to a wallet and are matched to periods by date; periods in one wallet cannot overlap. The movement form only accepts a date inside the period it was opened from (for installments, the first one), so a new or edited movement never vanishes from the table.
 - Categories are global (shared by all wallets) and store a palette slot (0-7), not a hex color.
 - Starter categories carry a `key` (`src/shared/categories.ts`); the reducer renames them to the current language on load, import and language change (`localizeCategories`), and drops the key when the user renames one. Files from before 0.3.0 get keys from names that match a starter name in any language.
-- Saved movements live in `savedExpenses` (optional in files before 0.3.0). A category used by a movement or a saved movement cannot be deleted.
+- Saved movements live in `savedExpenses` (optional in files before 0.3.0); their `categoryId`, `amount` and `installments` are optional and left out when not set. A category used by a movement or a saved movement cannot be deleted.
 - All saved or imported data passes `parseAppData` (in the main process too) before use: shape, unique ids, existing references, no overlapping periods.
 - UI text lives in `src/renderer/src/i18n` (`en.ts` defines the keys; every language implements `Messages`). Components read it with `useI18n()`; never hardcode user-facing text. Native dialogs in the main process use `src/main/messages.ts`.
 - Numbers, dates and the native date picker share one locale: `en` = en-US, `pt-BR` = pt-BR. The main process reads the language before startup and passes it as Chromium's `--lang`, so a language change needs a restart: choosing another language opens a "Restart required" dialog; OK saves and restarts, Cancel keeps the current language.
+- Stable layout: messages, notices and optional fields never push the screen (rules in `docs/DESIGN.md`, "Stable layout"). `Field` always keeps its message line unless `noMessage` is set; inline buttons go in its `trailing` slot. The wallet's movements and chart are tabs (`Tabs`, ARIA tabs pattern).
 - Layout: only `.sidebar` and `.content` scroll (the page never does); both are `position: relative` so screen-reader-only text stays inside them.
 - Amounts allow only the decimals the currency has.
 

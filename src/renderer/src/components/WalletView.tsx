@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { Category, FlowType, Period, Transaction, Wallet } from '@shared/types'
+import type { FlowType, Period, Transaction, Wallet } from '@shared/types'
 import { useStore } from '../state/store'
 import {
   balanceUntil,
@@ -20,7 +20,10 @@ import { ConfirmDialog } from './Dialog'
 import { Field } from './Field'
 import { PeriodForm } from './PeriodForm'
 import { Segmented } from './Segmented'
-import { TransactionForm } from './TransactionForm'
+import { Tabs } from './Tabs'
+import { TransactionForm, type TransactionResult } from './TransactionForm'
+import { PendingPanel } from './PendingPanel'
+import { pendingInPeriod } from '../lib/plans'
 import { TransactionTable } from './TransactionTable'
 import { WalletForm } from './WalletForm'
 import { useI18n } from '../i18n'
@@ -43,6 +46,7 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
   const { currency } = data.settings
   const today = todayIso()
   const [view, setView] = useState<'period' | 'compare'>('period')
+  const [tab, setTab] = useState<'movements' | 'pending' | 'chart'>('movements')
   const [flow, setFlow] = useState<FlowType>('out')
   const [chosenId, setChosenId] = useState<string>()
   const [modal, setModal] = useState<Modal | null>(null)
@@ -64,23 +68,35 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
   const orphanCount = walletTxs.filter((t) => !periods.some((p) => isInPeriod(t, p))).length
   const close = () => setModal(null)
 
-  function saveTx(tx: Transaction, newCategory: Category | undefined, save: boolean) {
+  function saveTx({ tx, plan, newCategory, saved }: TransactionResult) {
     if (newCategory) dispatch({ type: 'category/add', category: newCategory })
+    if (saved) dispatch({ type: 'saved/upsert', saved: { id: newId(), ...saved } })
+    if (plan) {
+      dispatch({ type: 'plan/add', plan, first: tx })
+      setNotice(
+        plan.kind === 'repeat'
+          ? t.wallet.addedRepeat(plan.name)
+          : t.wallet.addedInstallments(plan.name, plan.count ?? 0),
+      )
+      return
+    }
     const editing = data.transactions.some((t) => t.id === tx.id)
     dispatch({ type: editing ? 'tx/update' : 'tx/add', tx })
-    if (save) {
-      const { name, description, categoryId, type, amount } = tx
-      dispatch({
-        type: 'saved/upsert',
-        saved: { id: newId(), name, description, categoryId, type, amount },
-      })
-    }
-    if (period && !isInPeriod(tx, period)) {
-      setNotice(t.wallet.savedOutside(tx.name, formatDate(tx.date)))
-    } else {
-      setNotice(editing ? t.wallet.updated(tx.name) : t.wallet.added(tx.name))
-    }
+    setNotice(editing ? t.wallet.updated(tx.name) : t.wallet.added(tx.name))
   }
+
+  const flowPicker = (
+    <Segmented
+      legend={t.wallet.chartShows}
+      hideLegend
+      value={flow}
+      options={[
+        { value: 'out', label: t.common.expenses },
+        { value: 'in', label: t.common.income },
+      ]}
+      onChange={setFlow}
+    />
+  )
 
   return (
     <div className="content-inner">
@@ -125,16 +141,7 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
               ]}
               onChange={setView}
             />
-            <Segmented
-              legend={t.wallet.chartShows}
-              hideLegend
-              value={flow}
-              options={[
-                { value: 'out', label: t.common.expenses },
-                { value: 'in', label: t.common.income },
-              ]}
-              onChange={setFlow}
-            />
+            {view === 'compare' && flowPicker}
           </div>
 
           {view === 'compare' ? (
@@ -150,7 +157,7 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
               <>
                 <section className="card" aria-label={t.wallet.period}>
                   <div className="card-header">
-                    <Field label={t.wallet.period}>
+                    <Field label={t.wallet.period} noMessage>
                       {(p) => (
                         <select
                           {...p}
@@ -225,52 +232,76 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
                   </div>
                 </section>
 
-                <section className="card" aria-labelledby="chart-title">
-                  <h2 id="chart-title">{t.wallet.byCategory(flow)}</h2>
-                  {catTotals.length === 0 ? (
-                    <p className="empty-state">{t.wallet.noneInPeriod(flow)}</p>
+                {/* One reserved notice line for every tab, so a notice never moves the page. */}
+                <p role="status" className="small muted status-line">
+                  {notice}
+                </p>
+                <Tabs
+                  label={t.wallet.periodDetails}
+                  tabs={[
+                    { value: 'movements', label: t.wallet.movements },
+                    {
+                      value: 'pending',
+                      label: t.wallet.pendingTab(
+                        pendingInPeriod(data.plans, walletTxs, period).length,
+                      ),
+                    },
+                    { value: 'chart', label: t.wallet.chartTab },
+                  ]}
+                  value={tab}
+                  onChange={setTab}
+                >
+                  {tab === 'pending' ? (
+                    <PendingPanel period={period} onNotice={setNotice} />
+                  ) : tab === 'chart' ? (
+                    <section className="stack" aria-labelledby="chart-title">
+                      <div className="card-header">
+                        <h2 id="chart-title">{t.wallet.byCategory(flow)}</h2>
+                        {flowPicker}
+                      </div>
+                      {catTotals.length === 0 ? (
+                        <p className="empty-state">{t.wallet.noneInPeriod(flow)}</p>
+                      ) : (
+                        <div className="chart-row">
+                          <CategoryPie
+                            totals={catTotals}
+                            categories={data.categories}
+                            currency={currency}
+                            label={t.wallet.byCategoryOf(flow, periodName(period))}
+                          />
+                          <div className="chart-side">
+                            <CategoryTable
+                              totals={catTotals}
+                              categories={data.categories}
+                              currency={currency}
+                              caption={t.wallet.byCategoryOf(flow, periodName(period))}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </section>
                   ) : (
-                    <div className="chart-row">
-                      <CategoryPie
-                        totals={catTotals}
+                    <section className="stack" aria-labelledby="movements-title">
+                      <div className="card-header">
+                        <h2 id="movements-title">{t.wallet.movements}</h2>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          onClick={() => setModal({ kind: 'newTx' })}
+                        >
+                          {t.wallet.addMovement}
+                        </button>
+                      </div>
+                      <TransactionTable
+                        txs={periodTxs}
                         categories={data.categories}
                         currency={currency}
-                        label={t.wallet.byCategoryOf(flow, periodName(period))}
+                        onEdit={(tx) => setModal({ kind: 'editTx', tx })}
+                        onDelete={(tx) => setModal({ kind: 'deleteTx', tx })}
                       />
-                      <div className="chart-side">
-                        <CategoryTable
-                          totals={catTotals}
-                          categories={data.categories}
-                          currency={currency}
-                          caption={t.wallet.byCategoryOf(flow, periodName(period))}
-                        />
-                      </div>
-                    </div>
+                    </section>
                   )}
-                </section>
-
-                <section className="card" aria-labelledby="movements-title">
-                  <div className="card-header">
-                    <h2 id="movements-title">{t.wallet.movements}</h2>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => setModal({ kind: 'newTx' })}
-                    >
-                      {t.wallet.addMovement}
-                    </button>
-                  </div>
-                  <p role="status" className="small muted">
-                    {notice}
-                  </p>
-                  <TransactionTable
-                    txs={periodTxs}
-                    categories={data.categories}
-                    currency={currency}
-                    onEdit={(tx) => setModal({ kind: 'editTx', tx })}
-                    onDelete={(tx) => setModal({ kind: 'deleteTx', tx })}
-                  />
-                </section>
+                </Tabs>
               </>
             )
           )}
@@ -336,6 +367,7 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
           currency={currency}
           initial={modal.kind === 'editTx' ? modal.tx : undefined}
           defaultDate={period ? clamp(today, period.start, period.end) : today}
+          period={period}
           onSubmit={saveTx}
           onClose={close}
         />

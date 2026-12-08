@@ -10,6 +10,7 @@ import { seriesColor } from '../lib/palette'
 import { useTheme } from '../lib/themeContext'
 import { newId } from '../lib/id'
 import { ConfirmDialog } from './Dialog'
+import { SavedExpenseForm } from './SavedExpenseForm'
 import { Field } from './Field'
 import { Segmented } from './Segmented'
 import { useI18n } from '../i18n'
@@ -84,7 +85,7 @@ export function SettingsView() {
             {t.settings.importData}
           </button>
         </div>
-        <p role="status" className="small">
+        <p role="status" className="small status-line">
           {backupMsg}
         </p>
       </section>
@@ -171,7 +172,7 @@ function LanguageSettings() {
   return (
     <section className="card" aria-labelledby="language-title">
       <h2 id="language-title">{t.settings.language}</h2>
-      <Field label={t.settings.language}>
+      <Field label={t.settings.language} noMessage>
         {(p) => (
           <select
             {...p}
@@ -204,14 +205,17 @@ function LanguageSettings() {
           </select>
         )}
       </Field>
-      <p role="status" className={busy ? 'small' : 'visually-hidden'}>
-        {busy ? t.settings.restarting : ''}
-      </p>
-      {error && (
-        <p role="alert" className="field-error">
-          {error}
+      {/* One reserved line for "Restarting…" or an error, so neither moves the page. */}
+      <div className="status-line">
+        <p role="status" className="small">
+          {busy ? t.settings.restarting : ''}
         </p>
-      )}
+        {error && (
+          <p role="alert" className="field-error">
+            {error}
+          </p>
+        )}
+      </div>
       {asking && (
         <ConfirmDialog
           title={t.settings.restartTitle}
@@ -278,8 +282,16 @@ function CurrencySettings() {
           )}
         </Field>
         {customMode && (
-          <form ref={codeFormRef} onSubmit={applyCustom} className="row row-end" noValidate>
-            <Field label={t.settings.isoCode} error={codeError}>
+          <form ref={codeFormRef} onSubmit={applyCustom} noValidate>
+            <Field
+              label={t.settings.isoCode}
+              error={codeError}
+              trailing={
+                <button type="submit" className="btn">
+                  {t.settings.apply}
+                </button>
+              }
+            >
               {(p) => (
                 <input
                   {...p}
@@ -290,9 +302,6 @@ function CurrencySettings() {
                 />
               )}
             </Field>
-            <button type="submit" className="btn">
-              {t.settings.apply}
-            </button>
           </form>
         )}
       </div>
@@ -311,6 +320,9 @@ function CategoryManager() {
   useFocusFirstInvalid(addFormRef, error)
   const [msg, setMsg] = useState('')
   const [toDelete, setToDelete] = useState<Category | null>(null)
+  // A rename error shows under the table, not in the row, so rows never change height.
+  const nameErrorId = useId()
+  const [nameError, setNameError] = useState<{ id: string; message: string } | null>(null)
 
   const nameTaken = (name: string, exceptId?: string) =>
     data.categories.some((c) => c.id !== exceptId && c.name.toLowerCase() === name.toLowerCase())
@@ -332,8 +344,16 @@ function CategoryManager() {
   return (
     <section className="card" aria-labelledby="categories-title">
       <h2 id="categories-title">{t.settings.categories}</h2>
-      <form ref={addFormRef} className="row row-end" onSubmit={add} noValidate>
-        <Field label={t.settings.newCategory} error={error}>
+      <form ref={addFormRef} onSubmit={add} noValidate>
+        <Field
+          label={t.settings.newCategory}
+          error={error}
+          trailing={
+            <button type="submit" className="btn">
+              {t.settings.addCategory}
+            </button>
+          }
+        >
           {(p) => (
             <input
               {...p}
@@ -344,9 +364,6 @@ function CategoryManager() {
             />
           )}
         </Field>
-        <button type="submit" className="btn">
-          {t.settings.addCategory}
-        </button>
       </form>
       {data.categories.length === 0 ? (
         <p className="empty-state">{t.settings.noCategories}</p>
@@ -372,6 +389,14 @@ function CategoryManager() {
                         // A new name from outside (language, import) resets the field.
                         key={c.name}
                         category={c}
+                        error={nameError?.id === c.id ? nameError.message : undefined}
+                        errorId={nameErrorId}
+                        onError={(message) => {
+                          if (message) setMsg('')
+                          setNameError((prev) =>
+                            message ? { id: c.id, message } : prev?.id === c.id ? null : prev,
+                          )
+                        }}
                         isTaken={(n) => nameTaken(n, c.id)}
                         onSave={(name) =>
                           dispatch({ type: 'category/update', category: { ...c, name } })
@@ -427,10 +452,17 @@ function CategoryManager() {
           </table>
         </div>
       )}
+      <div className="status-line">
+        {nameError && (
+          <p id={nameErrorId} role="alert" className="field-error">
+            {nameError.message}
+          </p>
+        )}
+        <p role="status" className="small">
+          {msg}
+        </p>
+      </div>
       <p className="small muted">{t.settings.categoryNote}</p>
-      <p role="status" className="small">
-        {msg}
-      </p>
       {toDelete && (
         <ConfirmDialog
           title={t.settings.deleteCategoryTitle}
@@ -453,6 +485,13 @@ function SavedExpenses() {
   const { currency } = data.settings
   const [msg, setMsg] = useState('')
   const [toDelete, setToDelete] = useState<SavedExpense | null>(null)
+  const [toEdit, setToEdit] = useState<SavedExpense | null>(null)
+  const notSet = (
+    <>
+      <span aria-hidden="true">—</span>
+      <span className="visually-hidden">{t.settings.notSet}</span>
+    </>
+  )
   const sorted = [...data.savedExpenses].sort((a, b) => a.name.localeCompare(b.name))
 
   return (
@@ -473,6 +512,9 @@ function SavedExpenses() {
                 <th scope="col" className="right">
                   {t.common.amount}
                 </th>
+                <th scope="col" className="right">
+                  {t.txForm.installments}
+                </th>
                 <th scope="col">
                   <span className="visually-hidden">{t.common.actions}</span>
                 </th>
@@ -487,21 +529,38 @@ function SavedExpenses() {
                   </td>
                   <td>{x.type === 'out' ? t.txTable.expense : t.txTable.income}</td>
                   <td>
-                    {data.categories.find((c) => c.id === x.categoryId)?.name ??
-                      t.common.unknownCategory}
+                    {x.categoryId === undefined
+                      ? notSet
+                      : (data.categories.find((c) => c.id === x.categoryId)?.name ??
+                        t.common.unknownCategory)}
                   </td>
-                  <td className={`right num ${x.type === 'in' ? 'income' : 'expense'}`}>
-                    {formatSigned(x.type === 'in' ? x.amount : -x.amount, currency)}
-                  </td>
+                  {x.amount === undefined ? (
+                    <td className="right">{notSet}</td>
+                  ) : (
+                    <td className={`right num ${x.type === 'in' ? 'income' : 'expense'}`}>
+                      {formatSigned(x.type === 'in' ? x.amount : -x.amount, currency)}
+                    </td>
+                  )}
+                  <td className="right num">{x.installments ? `${x.installments}×` : notSet}</td>
                   <td>
-                    <button
-                      type="button"
-                      className="btn btn-small btn-danger"
-                      aria-label={t.settings.deleteSavedNamed(x.name)}
-                      onClick={() => setToDelete(x)}
-                    >
-                      {t.common.delete}
-                    </button>
+                    <div className="row actions">
+                      <button
+                        type="button"
+                        className="btn btn-small"
+                        aria-label={t.settings.editSavedNamed(x.name)}
+                        onClick={() => setToEdit(x)}
+                      >
+                        {t.common.edit}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-small btn-danger"
+                        aria-label={t.settings.deleteSavedNamed(x.name)}
+                        onClick={() => setToDelete(x)}
+                      >
+                        {t.common.delete}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -509,9 +568,28 @@ function SavedExpenses() {
           </table>
         </div>
       )}
-      <p role="status" className="small">
+      <p role="status" className="small status-line">
         {msg}
       </p>
+      {toEdit && (
+        <SavedExpenseForm
+          saved={toEdit}
+          categories={data.categories}
+          currency={currency}
+          isNameTaken={(n) =>
+            data.savedExpenses.some(
+              (o) =>
+                o.id !== toEdit.id &&
+                o.name.trim().toLocaleLowerCase() === n.trim().toLocaleLowerCase(),
+            )
+          }
+          onSubmit={(next) => {
+            dispatch({ type: 'saved/update', saved: next })
+            setMsg(t.settings.savedUpdated(next.name))
+          }}
+          onClose={() => setToEdit(null)}
+        />
+      )}
       {toDelete && (
         <ConfirmDialog
           title={t.settings.deleteSavedTitle}
@@ -530,17 +608,22 @@ function SavedExpenses() {
 
 function CategoryNameInput({
   category,
+  error,
+  errorId,
+  onError: setError,
   isTaken,
   onSave,
 }: {
   category: Category
+  error: string | undefined
+  /** Id of the shared line under the table where the error is shown. */
+  errorId: string
+  onError: (message: string | undefined) => void
   isTaken: (name: string) => boolean
   onSave: (name: string) => void
 }) {
   const { t } = useI18n()
   const [value, setValue] = useState(category.name)
-  const [error, setError] = useState<string>()
-  const errorId = useId()
 
   function commit() {
     const name = value.trim()
@@ -570,11 +653,6 @@ function CategoryNameInput({
           }
         }}
       />
-      {error && (
-        <span id={errorId} className="field-error" role="alert">
-          {error}
-        </span>
-      )}
     </div>
   )
 }
