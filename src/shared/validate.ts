@@ -6,6 +6,12 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const CURRENCY_RE = /^[A-Z]{3}$/
 const MAX_TEXT = 500
 export const PALETTE_SIZE = 8
+/** Longest category description. */
+export const MAX_CATEGORY_DESCRIPTION = 500
+const HEX_RE = /^#[0-9a-f]{6}$/i
+
+/** A color as `#rrggbb`, any case; it is stored in lowercase. */
+export const isHexColor = (v: unknown): v is string => typeof v === 'string' && HEX_RE.test(v)
 /** Most installments one movement can be split into. */
 export const MAX_INSTALLMENTS = 120
 
@@ -39,7 +45,9 @@ function isCategory(v: unknown): v is Category {
     isText(v.name, 60) &&
     Number.isInteger(v.color) &&
     (v.color as number) >= 0 &&
-    (v.color as number) < PALETTE_SIZE
+    (v.color as number) < PALETTE_SIZE &&
+    (v.customColor === undefined || isHexColor(v.customColor)) &&
+    (v.description === undefined || isText(v.description, MAX_CATEGORY_DESCRIPTION))
   )
 }
 
@@ -213,9 +221,14 @@ export function parseAppData(v: unknown): AppData | null {
     version: 1,
     settings: { currency: s.currency, theme: s.theme, language },
     // An unknown key (from a newer version) is dropped; the stored name is kept.
-    categories: categories.map(({ id, name, color, key }) =>
-      isCategoryKey(key) ? { id, name, color, key } : { id, name, color },
-    ),
+    categories: categories.map(({ id, name, color, key, customColor, description }) => ({
+      id,
+      name,
+      color,
+      ...(isCategoryKey(key) ? { key } : {}),
+      ...(customColor !== undefined ? { customColor: customColor.toLowerCase() } : {}),
+      ...(description ? { description } : {}),
+    })),
     wallets: wallets.map(({ id, name, createdAt }) => ({ id, name, createdAt })),
     periods: periods.map(({ id, walletId, name, start, end }) => ({
       id,

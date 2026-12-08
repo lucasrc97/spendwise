@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { localizeCategories } from '../src/renderer/src/lib/categories'
+import { categoryColor, normalizeHex, seriesColor } from '../src/renderer/src/lib/palette'
 import { initialData, reducer } from '../src/renderer/src/state/reducer'
 import type { Category } from '../src/shared/types'
 
@@ -79,5 +80,22 @@ describe('category names in the reducer', () => {
     const food = s.categories[0]!
     const next = reducer(s, { type: 'category/update', category: { ...food, color: 5 } })
     expect(next.categories[0]).toEqual({ ...food, color: 5 })
+  })
+})
+
+describe('category colors', () => {
+  it('reads a hex code in the short or long form, with or without #', () => {
+    expect(normalizeHex('#ABC')).toBe('#aabbcc')
+    expect(normalizeHex('1a2b3c')).toBe('#1a2b3c')
+    expect(normalizeHex('  #1A2B3C ')).toBe('#1a2b3c')
+    expect(normalizeHex('#12345')).toBeNull()
+    expect(normalizeHex('blue')).toBeNull()
+  })
+
+  it('draws a category with its custom color in both themes, or its palette slot', () => {
+    expect(categoryColor({ color: 2, customColor: '#123456' }, 'light')).toBe('#123456')
+    expect(categoryColor({ color: 2, customColor: '#123456' }, 'dark')).toBe('#123456')
+    expect(categoryColor({ color: 2 }, 'dark')).toBe(seriesColor(2, 'dark'))
+    expect(categoryColor(undefined, 'light')).toBe(seriesColor(0, 'light'))
   })
 })

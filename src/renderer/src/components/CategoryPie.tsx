@@ -4,7 +4,7 @@ import type { Category } from '@shared/types'
 import type { CategoryTotal } from '../lib/calc'
 import { formatMoney } from '../lib/money'
 import { getLocale } from '../lib/locale'
-import { seriesColor } from '../lib/palette'
+import { categoryColor } from '../lib/palette'
 import { useTheme } from '../lib/themeContext'
 import { useI18n } from '../i18n'
 
@@ -30,7 +30,7 @@ export function toSlices(
       name: cat?.name ?? unknownName,
       total: t.total,
       share: t.share,
-      fill: seriesColor(cat?.color ?? 0, theme),
+      fill: categoryColor(cat, theme),
     }
   })
 }

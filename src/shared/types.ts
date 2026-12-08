@@ -17,6 +17,10 @@ export interface Category {
   key?: CategoryKey
   /** Index into the categorical palette (0-7); the hex differs per theme. */
   color: number
+  /** A color the user picked (`#rrggbb`), used in both themes instead of `color`. Added in 0.5.0. */
+  customColor?: string
+  /** What goes in this category, shown as help where it is chosen. Added in 0.5.0. */
+  description?: string
 }
 
 export interface Wallet {

@@ -1,7 +1,7 @@
 import type { Category, Transaction } from '@shared/types'
 import { formatDate } from '../lib/dates'
 import { formatSigned } from '../lib/money'
-import { seriesColor } from '../lib/palette'
+import { categoryColor } from '../lib/palette'
 import { useTheme } from '../lib/themeContext'
 import { useI18n } from '../i18n'
 
@@ -56,7 +56,7 @@ export function TransactionTable({ txs, categories, currency, onEdit, onDelete }
                   <span className="cat-cell">
                     <span
                       className="swatch"
-                      style={{ background: seriesColor(cat?.color ?? 0, theme) }}
+                      style={{ background: categoryColor(cat, theme) }}
                       aria-hidden="true"
                     />
                     {cat?.name ?? t.common.unknownCategory}

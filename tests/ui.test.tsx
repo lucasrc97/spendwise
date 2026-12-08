@@ -512,12 +512,14 @@ describe('Saved movements', () => {
     expect(within(table).getByText('Bills')).toBeInTheDocument()
     await expectNoAxeViolations(container)
 
-    // The category is used by the saved movement, so it cannot be deleted.
-    expect(
-      screen.getByRole('button', {
-        name: 'Delete Bills (unavailable: used by movements or saved movements)',
-      }),
-    ).toBeDisabled()
+    // The category is used by the saved movement: deleting it asks where its items go.
+    await user.click(screen.getByRole('button', { name: 'Delete Bills' }))
+    const ask = screen.getByRole('dialog', { name: 'Delete category?' })
+    expect(ask).toHaveAccessibleDescription(
+      '"Bills" is used by 1 movement and 1 saved movement. Choose the category that receives them.',
+    )
+    expect(within(ask).getByRole('combobox', { name: 'Move to' })).toBeInTheDocument()
+    await user.click(within(ask).getByRole('button', { name: 'Cancel' }))
 
     await user.click(within(section).getByRole('button', { name: 'Delete saved Rent' }))
     await user.click(
@@ -1097,5 +1099,132 @@ describe('Pending charges', () => {
         expect.objectContaining({ amount: 31000, planId: 'pl1', occurrence: 1 }),
       ),
     )
+  })
+})
+
+describe('Category details', () => {
+  it('edits a description in its own dialog and shows it as help in the movement form', async () => {
+    const user = userEvent.setup()
+    const { api, state } = memoryApi(seeded())
+    const { container } = renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    await user.click(screen.getByRole('button', { name: 'Edit description of Food' }))
+    const dialog = screen.getByRole('dialog', { name: 'Description of Food' })
+    const box = within(dialog).getByRole('textbox', { name: 'Description' })
+    expect(box).toHaveFocus()
+    await user.type(box, 'Groceries, bakery and delivery')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(state.saved?.categories[0]?.description).toBe('Groceries, bakery and delivery'),
+    )
+    const help = screen.getByRole('button', { name: 'Description of Food' })
+    expect(help).toHaveAccessibleDescription('Groceries, bakery and delivery')
+    await expectNoAxeViolations(container)
+
+    // In the movement form the help follows the chosen category.
+    await user.click(screen.getByRole('button', { name: 'Main' }))
+    await user.click(screen.getByRole('button', { name: 'Add movement' }))
+    const form = screen.getByRole('dialog', { name: 'Add movement' })
+    await user.selectOptions(within(form).getByLabelText('Category'), 'Food')
+    const tip = within(form).getByRole('button', { name: 'Description of Food' })
+    expect(tip).toHaveAccessibleDescription('Groceries, bakery and delivery')
+    expect(within(form).queryByRole('tooltip')).not.toBeInTheDocument()
+    await user.hover(tip)
+    expect(within(form).getByRole('tooltip')).toHaveTextContent('Groceries, bakery and delivery')
+    // Escape closes the bubble but not the dialog around it.
+    await user.keyboard('{Escape}')
+    expect(within(form).queryByRole('tooltip')).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Add movement' })).toBeInTheDocument()
+    await user.selectOptions(within(form).getByLabelText('Category'), 'Bills')
+    expect(within(form).queryByRole('button', { name: /^Description of/ })).not.toBeInTheDocument()
+  })
+
+  it('removes a description saved empty', async () => {
+    const user = userEvent.setup()
+    const data = seeded()
+    data.categories[0] = { ...data.categories[0]!, description: 'Old text' }
+    const { api, state } = memoryApi(data)
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    await user.click(screen.getByRole('button', { name: 'Edit description of Food' }))
+    const dialog = screen.getByRole('dialog', { name: 'Description of Food' })
+    await user.clear(within(dialog).getByRole('textbox', { name: 'Description' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(screen.getByText('Description of "Food" removed.')).toBeInTheDocument()
+    await waitFor(() => expect(state.saved?.categories[0]).not.toHaveProperty('description'))
+  })
+
+  it('picks a custom color by hex code and goes back to a palette color', async () => {
+    const user = userEvent.setup()
+    const { api, state } = memoryApi(seeded())
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    const hex = screen.getByRole('textbox', { name: 'Hex code for Food' })
+    expect(hex).toBeDisabled()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Color for Food' }), 'Custom…')
+    expect(hex).toBeEnabled()
+    await user.clear(hex)
+    await user.type(hex, 'zz{Enter}')
+    expect(screen.getByRole('alert')).toHaveTextContent('Use a hex code such as #1a2b3c.')
+    expect(hex).toHaveAttribute('aria-invalid', 'true')
+    expect(hex).toHaveAccessibleDescription('Use a hex code such as #1a2b3c.')
+    await user.clear(hex)
+    await user.type(hex, 'F0A{Enter}')
+    expect(hex).toHaveValue('#ff00aa')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await waitFor(() => expect(state.saved?.categories[0]?.customColor).toBe('#ff00aa'))
+    expect(screen.getByLabelText('Pick a color for Food')).toHaveValue('#ff00aa')
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Color for Food' }), 'Violet')
+    await waitFor(() => expect(state.saved?.categories[0]).not.toHaveProperty('customColor'))
+    expect(state.saved?.categories[0]?.color).toBe(6)
+    expect(hex).toBeDisabled()
+  })
+
+  it('deletes a category in use by moving its items to another one', async () => {
+    const user = userEvent.setup()
+    const data = seeded()
+    const [food, bills] = data.categories
+    data.savedExpenses = [
+      { id: 's1', name: 'Snack', description: '', categoryId: food!.id, type: 'out' },
+    ]
+    const { api, state } = memoryApi(data)
+    const { container } = renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    await user.click(screen.getByRole('button', { name: 'Delete Food' }))
+    const dialog = screen.getByRole('dialog', { name: 'Delete category?' })
+    expect(dialog).toHaveAccessibleDescription(
+      '"Food" is used by 2 movements and 1 saved movement. Choose the category that receives them.',
+    )
+    await expectNoAxeViolations(container)
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Move to' }), 'Bills')
+    await user.click(within(dialog).getByRole('button', { name: 'Move and delete' }))
+    expect(screen.getByText('Deleted "Food"; its items moved to "Bills".')).toBeInTheDocument()
+    await waitFor(() => expect(state.saved?.categories.some((c) => c.id === food!.id)).toBe(false))
+    const moved = state.saved!.transactions.filter((t) => ['t1', 't4'].includes(t.id))
+    expect(moved.map((t) => t.categoryId)).toEqual([bills!.id, bills!.id])
+    expect(state.saved!.savedExpenses[0]!.categoryId).toBe(bills!.id)
+  })
+
+  it('cannot delete the only category while it is in use', async () => {
+    const user = userEvent.setup()
+    const data = seeded()
+    const food = data.categories[0]!
+    data.categories = [food]
+    data.transactions = data.transactions
+      .filter((t) => t.categoryId === food.id)
+      .map((t) => ({ ...t, categoryId: food.id }))
+    const { api } = memoryApi(data)
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    await user.click(screen.getByRole('button', { name: 'Delete Food' }))
+    const dialog = screen.getByRole('dialog', { name: 'Delete category?' })
+    expect(dialog).toHaveAccessibleDescription(/Add another category first/)
+    expect(
+      within(dialog).queryByRole('button', { name: 'Move and delete' }),
+    ).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('textbox', { name: 'Name of category Food' })).toBeInTheDocument()
   })
 })

@@ -40,7 +40,11 @@ export type Action =
   | { type: 'settings/update'; patch: Partial<Settings> }
   | { type: 'category/add'; category: Category }
   | { type: 'category/update'; category: Category }
-  | { type: 'category/delete'; id: string }
+  /**
+   * Deletes a category. One still in use needs `moveTo`: its movements, saved movements and
+   * charges move to that category first, which also merges two categories.
+   */
+  | { type: 'category/delete'; id: string; moveTo?: string }
   | { type: 'wallet/add'; wallet: Wallet }
   | { type: 'wallet/rename'; id: string; name: string }
   | { type: 'wallet/delete'; id: string }
@@ -62,6 +66,15 @@ export type Action =
 
 const replaceById = <T extends { id: string }>(list: T[], item: T): T[] =>
   list.map((x) => (x.id === item.id ? item : x))
+
+/** How many movements, saved movements and charges use a category. */
+export function categoryUsage(data: AppData, id: string) {
+  return {
+    transactions: data.transactions.filter((t) => t.categoryId === id).length,
+    saved: data.savedExpenses.filter((x) => x.categoryId === id).length,
+    plans: data.plans.filter((x) => x.categoryId === id).length,
+  }
+}
 
 export function isCategoryUsed(data: AppData, id: string): boolean {
   return (
@@ -102,10 +115,22 @@ export function reducer(state: AppData, action: Action): AppData {
       const category = key && old && old.name !== action.category.name ? rest : action.category
       return { ...state, categories: replaceById(state.categories, category) }
     }
-    case 'category/delete':
-      // A category still referenced by a movement is kept, so no movement loses its category.
-      if (isCategoryUsed(state, action.id)) return state
-      return { ...state, categories: state.categories.filter((c) => c.id !== action.id) }
+    case 'category/delete': {
+      const { id, moveTo } = action
+      const categories = state.categories.filter((c) => c.id !== id)
+      if (!isCategoryUsed(state, id)) return { ...state, categories }
+      // A movement never loses its category: without a valid target nothing changes.
+      if (!moveTo || moveTo === id || !categories.some((c) => c.id === moveTo)) return state
+      const move = <T extends { categoryId?: string }>(x: T): T =>
+        x.categoryId === id ? { ...x, categoryId: moveTo } : x
+      return {
+        ...state,
+        categories,
+        transactions: state.transactions.map(move),
+        savedExpenses: state.savedExpenses.map(move),
+        plans: state.plans.map(move),
+      }
+    }
     case 'wallet/add':
       return { ...state, wallets: [...state.wallets, action.wallet] }
     case 'wallet/rename':
