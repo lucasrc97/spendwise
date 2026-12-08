@@ -45,6 +45,17 @@ export interface Transaction {
   date: IsoDate
 }
 
+/** A movement kept to fill in the form again; matched by name, not tied to a wallet. */
+export interface SavedExpense {
+  id: string
+  name: string
+  description: string
+  categoryId: string
+  type: FlowType
+  /** Amount in minor units (cents), always positive. */
+  amount: number
+}
+
 export interface Settings {
   /** ISO 4217 currency code, for example BRL or USD. */
   currency: string
@@ -59,6 +70,8 @@ export interface AppData {
   wallets: Wallet[]
   periods: Period[]
   transactions: Transaction[]
+  /** Added in 0.3.0; files without it load with an empty list. */
+  savedExpenses: SavedExpense[]
 }
 
 export interface LoadResult {

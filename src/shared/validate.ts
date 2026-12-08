@@ -1,4 +1,4 @@
-import type { AppData, Category, Period, Transaction, Wallet } from './types'
+import type { AppData, Category, Period, SavedExpense, Transaction, Wallet } from './types'
 import { DEFAULT_LANGUAGE, isLanguage } from './language'
 import { isCategoryKey } from './categories'
 
@@ -72,6 +72,20 @@ function isTransaction(v: unknown): v is Transaction {
   )
 }
 
+function isSavedExpense(v: unknown): v is SavedExpense {
+  return (
+    isRec(v) &&
+    isId(v.id) &&
+    isText(v.name, 80) &&
+    (v.name as string).trim().length > 0 &&
+    isText(v.description) &&
+    isId(v.categoryId) &&
+    (v.type === 'in' || v.type === 'out') &&
+    Number.isSafeInteger(v.amount) &&
+    (v.amount as number) > 0
+  )
+}
+
 const allUnique = (ids: string[]) => new Set(ids).size === ids.length
 
 /** Unique ids, references that exist, and no overlapping periods within a wallet. */
@@ -80,12 +94,15 @@ function isConsistent(
   wallets: Wallet[],
   periods: Period[],
   transactions: Transaction[],
+  saved: SavedExpense[],
 ): boolean {
   if (
     !allUnique(categories.map((c) => c.id)) ||
     !allUnique(wallets.map((w) => w.id)) ||
     !allUnique(periods.map((p) => p.id)) ||
-    !allUnique(transactions.map((t) => t.id))
+    !allUnique(transactions.map((t) => t.id)) ||
+    !allUnique(saved.map((x) => x.id)) ||
+    !allUnique(saved.map((x) => x.name.trim().toLowerCase()))
   ) {
     return false
   }
@@ -95,6 +112,7 @@ function isConsistent(
   if (!transactions.every((t) => walletIds.has(t.walletId) && categoryIds.has(t.categoryId))) {
     return false
   }
+  if (!saved.every((x) => categoryIds.has(x.categoryId))) return false
   const sorted = [...periods].sort((a, b) =>
     a.walletId === b.walletId ? (a.start < b.start ? -1 : 1) : a.walletId < b.walletId ? -1 : 1,
   )
@@ -120,15 +138,19 @@ export function parseAppData(v: unknown): AppData | null {
   const wallets = v.wallets as unknown[]
   const periods = v.periods as unknown[]
   const transactions = v.transactions as unknown[]
+  // Added in 0.3.0: older files have no saved expenses.
+  if (v.savedExpenses !== undefined && !Array.isArray(v.savedExpenses)) return null
+  const saved = (v.savedExpenses ?? []) as unknown[]
   if (
     !categories.every(isCategory) ||
     !wallets.every(isWallet) ||
     !periods.every(isPeriod) ||
-    !transactions.every(isTransaction)
+    !transactions.every(isTransaction) ||
+    !saved.every(isSavedExpense)
   ) {
     return null
   }
-  if (!isConsistent(categories, wallets, periods, transactions)) return null
+  if (!isConsistent(categories, wallets, periods, transactions, saved)) return null
   // Rebuilt field by field, so unknown keys in an imported file are dropped.
   return {
     version: 1,
@@ -157,5 +179,13 @@ export function parseAppData(v: unknown): AppData | null {
         date,
       }),
     ),
+    savedExpenses: saved.map(({ id, name, description, categoryId, type, amount }) => ({
+      id,
+      name,
+      description,
+      categoryId,
+      type,
+      amount,
+    })),
   }
 }

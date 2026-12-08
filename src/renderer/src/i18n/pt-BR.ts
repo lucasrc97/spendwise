@@ -142,6 +142,16 @@ export const ptBR: Messages = {
     chooseCategory: 'Escolha uma categoria.',
     descriptionOptional: 'Descrição (opcional)',
     add: 'Adicionar movimentação',
+    saveForLater: 'Salvar para as próximas vezes',
+    saveForLaterHint:
+      'Ao digitar este nome numa nova movimentação, o tipo, o valor, a categoria e a descrição são preenchidos.',
+    replacesSaved: (name: string) => `Substitui "${name}" salva.`,
+    suggestions: 'Movimentações salvas',
+    suggestionCount: (n: number) =>
+      n === 1
+        ? '1 movimentação salva corresponde. Use as setas para escolhê-la.'
+        : `${n} movimentações salvas correspondem. Use as setas para escolher uma.`,
+    filledFrom: (name: string) => `Preenchido com "${name}" salva.`,
   },
 
   txTable: {
@@ -218,15 +228,28 @@ export const ptBR: Messages = {
     noCategories: 'Nenhuma categoria ainda. Adicione uma acima.',
     color: 'Cor',
     colorFor: (name: string) => `Cor de ${name}`,
-    usedTitle: 'Usada por movimentações; altere-as primeiro',
-    deleteUnavailable: (name: string) => `Excluir ${name} (indisponível: usada por movimentações)`,
+    usedTitle: 'Usada por movimentações ou movimentações salvas; altere-as primeiro',
+    deleteUnavailable: (name: string) =>
+      `Excluir ${name} (indisponível: usada por movimentações ou movimentações salvas)`,
     deleteNamed: (name: string) => `Excluir ${name}`,
-    categoryNote: 'Uma categoria usada por movimentações não pode ser excluída.',
+    categoryNote:
+      'Uma categoria usada por movimentações ou movimentações salvas não pode ser excluída.',
     deleteCategoryTitle: 'Excluir categoria?',
     deleteCategoryMessage: (name: string) => `"${name}" será excluída.`,
     deleteCategory: 'Excluir categoria',
     categoryDeleted: (name: string) => `"${name}" excluída.`,
     nameUsed: 'Nome já usado.',
     categoryNameOf: (name: string) => `Nome da categoria ${name}`,
+    saved: 'Movimentações salvas',
+    savedText:
+      'Ao digitar um nome salvo numa nova movimentação, o resto é preenchido. Para salvar, marque "Salvar para as próximas vezes" ao adicionar ou editar uma movimentação.',
+    savedEmpty: 'Nenhuma movimentação salva ainda.',
+    savedCaption: 'Movimentações salvas, por nome',
+    deleteSavedNamed: (name: string) => `Excluir ${name} salva`,
+    deleteSavedTitle: 'Excluir movimentação salva?',
+    deleteSavedMessage: (name: string) =>
+      `"${name}" deixará de ser sugerida. As movimentações já adicionadas continuam como estão.`,
+    deleteSaved: 'Excluir movimentação salva',
+    savedDeleted: (name: string) => `"${name}" salva foi excluída.`,
   },
 }

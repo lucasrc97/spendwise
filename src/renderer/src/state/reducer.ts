@@ -3,6 +3,7 @@ import type {
   Category,
   Language,
   Period,
+  SavedExpense,
   Settings,
   Transaction,
   Wallet,
@@ -28,6 +29,7 @@ export function initialData(lang: Language = 'en'): AppData {
     wallets: [],
     periods: [],
     transactions: [],
+    savedExpenses: [],
   }
 }
 
@@ -46,12 +48,26 @@ export type Action =
   | { type: 'tx/add'; tx: Transaction }
   | { type: 'tx/update'; tx: Transaction }
   | { type: 'tx/delete'; id: string }
+  /** Adds a saved movement, or replaces the one with the same name (case ignored). */
+  | { type: 'saved/upsert'; saved: SavedExpense }
+  | { type: 'saved/delete'; id: string }
 
 const replaceById = <T extends { id: string }>(list: T[], item: T): T[] =>
   list.map((x) => (x.id === item.id ? item : x))
 
 export function isCategoryUsed(data: AppData, id: string): boolean {
-  return data.transactions.some((t) => t.categoryId === id)
+  return (
+    data.transactions.some((t) => t.categoryId === id) ||
+    data.savedExpenses.some((x) => x.categoryId === id)
+  )
+}
+
+const sameName = (a: string, b: string) =>
+  a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase()
+
+/** The saved movement with this name (case ignored), if any. */
+export function findSaved(data: AppData, name: string): SavedExpense | undefined {
+  return data.savedExpenses.find((x) => sameName(x.name, name))
 }
 
 /** Category names follow the language the data is shown in. */
@@ -108,5 +124,15 @@ export function reducer(state: AppData, action: Action): AppData {
       return { ...state, transactions: replaceById(state.transactions, action.tx) }
     case 'tx/delete':
       return { ...state, transactions: state.transactions.filter((t) => t.id !== action.id) }
+    case 'saved/upsert': {
+      const old = findSaved(state, action.saved.name)
+      if (!old) return { ...state, savedExpenses: [...state.savedExpenses, action.saved] }
+      return {
+        ...state,
+        savedExpenses: replaceById(state.savedExpenses, { ...action.saved, id: old.id }),
+      }
+    }
+    case 'saved/delete':
+      return { ...state, savedExpenses: state.savedExpenses.filter((x) => x.id !== action.id) }
   }
 }

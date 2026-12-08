@@ -1,5 +1,5 @@
-import { useRef, useState, type FormEvent } from 'react'
-import type { Category, FlowType, Transaction } from '@shared/types'
+import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import type { Category, FlowType, SavedExpense, Transaction } from '@shared/types'
 import { isIsoDate, PALETTE_SIZE } from '@shared/validate'
 import {
   centsToInput,
@@ -16,14 +16,34 @@ import { Segmented } from './Segmented'
 import { useI18n } from '../i18n'
 
 const NEW_CATEGORY = '__new__'
+const MAX_SUGGESTIONS = 8
+
+const fold = (s: string) => s.trim().toLocaleLowerCase()
+
+/** Saved movements whose name contains the query; names that start with it come first. */
+export function matchSaved(saved: SavedExpense[], query: string): SavedExpense[] {
+  const q = fold(query)
+  if (!q) return []
+  return saved
+    .filter((x) => fold(x.name).includes(q))
+    .sort((a, b) => {
+      const pa = fold(a.name).startsWith(q) ? 0 : 1
+      const pb = fold(b.name).startsWith(q) ? 0 : 1
+      return pa - pb || a.name.localeCompare(b.name)
+    })
+    .slice(0, MAX_SUGGESTIONS)
+}
 
 interface Props {
   walletId: string
   categories: Category[]
+  /** Offered while typing the name of a new movement. */
+  savedExpenses: SavedExpense[]
   currency: string
   initial?: Transaction
   defaultDate: string
-  onSubmit: (tx: Transaction, newCategory?: Category) => void
+  /** `save` is true when the movement should also be kept for next time. */
+  onSubmit: (tx: Transaction, newCategory: Category | undefined, save: boolean) => void
   onClose: () => void
 }
 
@@ -38,6 +58,7 @@ interface Errors {
 export function TransactionForm({
   walletId,
   categories,
+  savedExpenses,
   currency,
   initial,
   defaultDate,
@@ -55,10 +76,56 @@ export function TransactionForm({
   const digits = currencyDigits(currency)
   const [amount, setAmount] = useState(initial ? centsToInput(initial.amount, digits) : '')
   const [date, setDate] = useState(initial?.date ?? defaultDate)
+  const [saveIt, setSaveIt] = useState(false)
   const [errors, setErrors] = useState<Errors>({})
+  // Suggestions: only when adding, so editing never overwrites a movement by accident.
+  const [listOpen, setListOpen] = useState(false)
+  const [active, setActive] = useState(-1)
+  const [filledMsg, setFilledMsg] = useState('')
+  const listId = useId()
+  const optionId = (i: number) => `${listId}-${i}`
+  const suggestions = initial ? [] : matchSaved(savedExpenses, name)
+  const showList = listOpen && suggestions.length > 0
+  const savedSameName = savedExpenses.find((x) => fold(x.name) === fold(name))
   const formRef = useRef<HTMLFormElement>(null)
   useFocusFirstInvalid(formRef, errors)
   const preview = amount.trim() ? parseAmount(amount, digits) : null
+
+  function fillFrom(x: SavedExpense) {
+    setName(x.name)
+    setType(x.type)
+    setAmount(centsToInput(x.amount, digits))
+    setDescription(x.description)
+    if (categories.some((c) => c.id === x.categoryId)) setCategoryId(x.categoryId)
+    setErrors({})
+    setListOpen(false)
+    setActive(-1)
+    setFilledMsg(t.txForm.filledFrom(x.name))
+  }
+
+  function onNameKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!suggestions.length) return
+      e.preventDefault()
+      const n = suggestions.length
+      if (!showList) {
+        setListOpen(true)
+        setActive(e.key === 'ArrowDown' ? 0 : n - 1)
+      } else {
+        setActive((i) => (e.key === 'ArrowDown' ? (i + 1) % n : (i <= 0 ? n : i) - 1))
+      }
+    } else if (e.key === 'Enter' && showList && active >= 0) {
+      e.preventDefault()
+      const x = suggestions[active]
+      if (x) fillFrom(x)
+    } else if (e.key === 'Escape' && showList) {
+      // Closes the list only; the dialog stays open.
+      e.preventDefault()
+      e.stopPropagation()
+      setListOpen(false)
+      setActive(-1)
+    }
+  }
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -107,6 +174,7 @@ export function TransactionForm({
         date,
       },
       newCategory,
+      saveIt,
     )
     onClose()
   }
@@ -126,16 +194,77 @@ export function TransactionForm({
         <div className="form-grid">
           <Field label={t.common.name} error={errors.name} className="span-all">
             {(p) => (
-              <input
-                {...p}
-                className="input"
-                value={name}
-                maxLength={80}
-                data-autofocus
-                onChange={(e) => setName(e.target.value)}
-              />
+              <>
+                <input
+                  {...p}
+                  className="input"
+                  value={name}
+                  maxLength={80}
+                  data-autofocus
+                  autoComplete="off"
+                  {...(initial
+                    ? {}
+                    : {
+                        role: 'combobox',
+                        'aria-autocomplete': 'list' as const,
+                        'aria-expanded': showList,
+                        'aria-controls': listId,
+                        'aria-activedescendant':
+                          showList && active >= 0 ? optionId(active) : undefined,
+                      })}
+                  onChange={(e) => {
+                    setName(e.target.value)
+                    setListOpen(true)
+                    setActive(-1)
+                    setFilledMsg('')
+                  }}
+                  onKeyDown={initial ? undefined : onNameKeyDown}
+                  onBlur={() => setListOpen(false)}
+                />
+                {!initial && (
+                  <ul
+                    id={listId}
+                    role="listbox"
+                    aria-label={t.txForm.suggestions}
+                    className="combo-list"
+                    hidden={!showList}
+                  >
+                    {showList &&
+                      suggestions.map((x, i) => (
+                        // Keyboard users choose from the name field (arrow keys, Enter), as in
+                        // the ARIA combobox pattern; options never take focus themselves.
+                        // eslint-disable-next-line jsx-a11y/click-events-have-key-events
+                        <li
+                          key={x.id}
+                          id={optionId(i)}
+                          role="option"
+                          aria-selected={i === active}
+                          className="combo-option"
+                          // Keeps focus in the name field, so the list does not close first.
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => fillFrom(x)}
+                        >
+                          <span className="combo-name">{x.name}</span>
+                          <span className="combo-meta">
+                            {categories.find((c) => c.id === x.categoryId)?.name ??
+                              t.common.unknownCategory}
+                            {' · '}
+                            {x.type === 'out' ? t.txTable.expense : t.txTable.income}{' '}
+                            {formatMoney(x.amount, currency)}
+                          </span>
+                        </li>
+                      ))}
+                  </ul>
+                )}
+              </>
             )}
           </Field>
+          {!initial && (
+            <p role="status" className="visually-hidden">
+              {filledMsg ||
+                (showList && active < 0 ? t.txForm.suggestionCount(suggestions.length) : '')}
+            </p>
+          )}
           <Field
             label={t.txForm.amountLabel(currencySymbol(currency))}
             error={errors.amount}
@@ -204,6 +333,15 @@ export function TransactionForm({
               />
             )}
           </Field>
+          <SaveForLater
+            checked={saveIt}
+            onChange={setSaveIt}
+            hint={
+              saveIt && savedSameName
+                ? t.txForm.replacesSaved(savedSameName.name)
+                : t.txForm.saveForLaterHint
+            }
+          />
         </div>
         <div className="form-actions">
           <button type="button" className="btn" onClick={onClose}>
@@ -215,5 +353,34 @@ export function TransactionForm({
         </div>
       </form>
     </Dialog>
+  )
+}
+
+function SaveForLater({
+  checked,
+  onChange,
+  hint,
+}: {
+  checked: boolean
+  onChange: (v: boolean) => void
+  hint: string
+}) {
+  const { t } = useI18n()
+  const hintId = useId()
+  return (
+    <div className="field span-all">
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={checked}
+          aria-describedby={hintId}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+        {t.txForm.saveForLater}
+      </label>
+      <span id={hintId} className="field-hint">
+        {hint}
+      </span>
+    </div>
   )
 }

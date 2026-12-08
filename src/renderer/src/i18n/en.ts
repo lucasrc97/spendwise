@@ -143,6 +143,16 @@ export const en = {
     chooseCategory: 'Choose a category.',
     descriptionOptional: 'Description (optional)',
     add: 'Add movement',
+    saveForLater: 'Save for next time',
+    saveForLaterHint:
+      'Typing this name in a new movement fills in the type, amount, category and description.',
+    replacesSaved: (name: string) => `Replaces the saved "${name}".`,
+    suggestions: 'Saved movements',
+    suggestionCount: (n: number) =>
+      n === 1
+        ? '1 saved movement matches. Use the arrow keys to choose it.'
+        : `${n} saved movements match. Use the arrow keys to choose one.`,
+    filledFrom: (name: string) => `Filled in from the saved "${name}".`,
   },
 
   txTable: {
@@ -217,16 +227,28 @@ export const en = {
     noCategories: 'No categories yet. Add one above.',
     color: 'Color',
     colorFor: (name: string) => `Color for ${name}`,
-    usedTitle: 'Used by movements; change them first',
-    deleteUnavailable: (name: string) => `Delete ${name} (unavailable: used by movements)`,
+    usedTitle: 'Used by movements or saved movements; change them first',
+    deleteUnavailable: (name: string) =>
+      `Delete ${name} (unavailable: used by movements or saved movements)`,
     deleteNamed: (name: string) => `Delete ${name}`,
-    categoryNote: 'A category used by movements cannot be deleted.',
+    categoryNote: 'A category used by movements or saved movements cannot be deleted.',
     deleteCategoryTitle: 'Delete category?',
     deleteCategoryMessage: (name: string) => `"${name}" will be deleted.`,
     deleteCategory: 'Delete category',
     categoryDeleted: (name: string) => `Deleted "${name}".`,
     nameUsed: 'Name already used.',
     categoryNameOf: (name: string) => `Name of category ${name}`,
+    saved: 'Saved movements',
+    savedText:
+      'Typing a saved name in a new movement fills in the rest. To save one, tick "Save for next time" when adding or editing a movement.',
+    savedEmpty: 'No saved movements yet.',
+    savedCaption: 'Saved movements, by name',
+    deleteSavedNamed: (name: string) => `Delete saved ${name}`,
+    deleteSavedTitle: 'Delete saved movement?',
+    deleteSavedMessage: (name: string) =>
+      `"${name}" will no longer be suggested. Movements already added stay as they are.`,
+    deleteSaved: 'Delete saved movement',
+    savedDeleted: (name: string) => `Deleted the saved "${name}".`,
   },
 }
 
