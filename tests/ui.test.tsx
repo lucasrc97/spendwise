@@ -161,10 +161,12 @@ describe('SpendWise UI', () => {
   })
 
   it('shows period totals, the pie and its table, accessibly', async () => {
+    const user = userEvent.setup()
     const { api } = memoryApi(seeded())
     const { container } = renderApp(api)
     const tiles = await screen.findByRole('region', { name: 'Period totals' })
     expect(within(tiles).getByText(/5,000\.00/)).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Chart' }))
     expect(screen.getByRole('img', { name: /Expenses by category, Current/ })).toBeInTheDocument()
     const catTable = screen.getByRole('table', { name: /Expenses by category, Current/ })
     expect(within(catTable).getByText('Food')).toBeInTheDocument()
@@ -563,9 +565,10 @@ describe('Installments', () => {
     await user.clear(count)
     await user.type(count, '3')
     expect(within(dialog).getByLabelText(/Total amount/)).toHaveValue('1000')
-    expect(count).toHaveAccessibleDescription(
-      /^1 × R\$\s?333\.34 \+ 2 × R\$\s?333\.33\. One movement per month, starting on the chosen date\. Each one can be edited later/,
-    )
+    expect(count).toHaveAccessibleDescription(/^1 × R\$\s?333\.34 \+ 2 × R\$\s?333\.33$/)
+    expect(
+      within(dialog).getByText(/^With 2 or more installments, one movement is added per month/),
+    ).toBeInTheDocument()
     await expectNoAxeViolations(container)
     await user.click(within(dialog).getByRole('checkbox', { name: 'Save for next time' }))
     await user.click(within(dialog).getByRole('button', { name: 'Add movement' }))
@@ -602,9 +605,7 @@ describe('Installments', () => {
     await user.clear(count)
     await user.type(count, '3')
     await user.click(within(dialog).getByRole('button', { name: 'Add movement' }))
-    expect(count).toHaveAccessibleDescription(
-      /The amount is too small to split into 3 installments\./,
-    )
+    expect(count).toHaveAccessibleDescription('The amount is too small for 3 installments.')
     expect(screen.getByRole('dialog', { name: 'Add movement' })).toBeInTheDocument()
   })
 
@@ -764,5 +765,122 @@ describe('Movement dates', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     expect(screen.getByRole('dialog', { name: 'Edit movement' })).toBeInTheDocument()
     expect(date).toHaveAccessibleDescription(/^Choose a date in this period/)
+  })
+})
+
+describe('Stable layout', () => {
+  it('shows movements and the chart in tabs, usable with the keyboard', async () => {
+    const user = userEvent.setup()
+    const { api } = memoryApi(seeded())
+    const { container } = renderApp(api)
+    const list = await screen.findByRole('tablist', { name: 'Period details' })
+    const [movements, chart] = within(list).getAllByRole('tab')
+    expect(movements).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tabpanel', { name: 'Movements' })).toContainElement(
+      screen.getByRole('table', { name: /Movements in this period/ }),
+    )
+    expect(screen.queryByRole('img', { name: /by category/ })).not.toBeInTheDocument()
+    // The expenses/income switch belongs to the chart.
+    expect(screen.queryByRole('radio', { name: 'Income' })).not.toBeInTheDocument()
+
+    movements!.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(chart).toHaveFocus()
+    expect(chart).toHaveAttribute('aria-selected', 'true')
+    const panel = screen.getByRole('tabpanel', { name: 'Chart' })
+    expect(within(panel).getByRole('img', { name: /Expenses by category/ })).toBeInTheDocument()
+    await user.click(within(panel).getByRole('radio', { name: 'Income' }))
+    expect(within(panel).getByRole('img', { name: /Income by category/ })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('table', { name: /Movements in this period/ }),
+    ).not.toBeInTheDocument()
+    await expectNoAxeViolations(container)
+
+    chart!.focus()
+    await user.keyboard('{Home}')
+    expect(movements).toHaveFocus()
+    await user.keyboard('{End}')
+    expect(chart).toHaveFocus()
+  })
+
+  it('keeps a line for each field message, and an error takes the hint’s place', async () => {
+    const user = userEvent.setup()
+    const { api } = memoryApi(seeded())
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Add movement' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add movement' })
+    const date = within(dialog).getByLabelText('Date')
+    // No message yet, but its line is already there.
+    expect(date.closest('.field')!.querySelector('.field-msg')).toBeEmptyDOMElement()
+
+    const amount = within(dialog).getByLabelText(/Amount/)
+    expect(amount).toHaveAccessibleDescription('Use . or , for decimals')
+    await user.click(within(dialog).getByRole('button', { name: 'Add movement' }))
+    expect(amount).toHaveAccessibleDescription(/^Enter an amount greater than zero/)
+    expect(amount.closest('.field')!.querySelectorAll('.field-msg')).toHaveLength(1)
+  })
+
+  it('keeps the place of the new category field while it is hidden', async () => {
+    const user = userEvent.setup()
+    const { api } = memoryApi(seeded())
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Add movement' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add movement' })
+    const input = within(dialog).getByLabelText('New category name')
+    expect(input).toBeDisabled()
+    expect(input.closest('.keep-space')).not.toBeNull()
+    await user.selectOptions(within(dialog).getByLabelText('Category'), '+ New category…')
+    expect(input).toBeEnabled()
+    expect(input.closest('.keep-space')).toBeNull()
+  })
+
+  it('floats the saved-movement suggestions over the form', async () => {
+    const user = userEvent.setup()
+    const data = seeded()
+    data.savedExpenses = [{ id: 's1', name: 'Rent', description: '', type: 'out', amount: 100 }]
+    const { api } = memoryApi(data)
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Add movement' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add movement' })
+    await user.type(within(dialog).getByLabelText('Name'), 'r')
+    const list = within(dialog).getByRole('listbox', { name: 'Saved movements' })
+    expect(list.parentElement).toHaveClass('combo')
+    expect(list).toHaveClass('combo-list')
+  })
+
+  it('shows a category rename error under the table, linked to its field', async () => {
+    const user = userEvent.setup()
+    const { api } = memoryApi(seeded())
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    const input = screen.getByRole('textbox', { name: 'Name of category Food' })
+    await user.clear(input)
+    await user.type(input, 'bills{Enter}')
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('Name already used.')
+    expect(input).toHaveAccessibleDescription('Name already used.')
+    expect(input.closest('tr')).not.toContainElement(alert)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows the installment split when editing a saved movement', async () => {
+    const user = userEvent.setup()
+    const data = seeded()
+    data.savedExpenses = [
+      { id: 's1', name: 'TV', description: '', type: 'out', amount: 100000, installments: 3 },
+    ]
+    const { api } = memoryApi(data)
+    renderApp(api)
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    await user.click(screen.getByRole('button', { name: 'Edit saved TV' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit saved movement' })
+    const count = within(dialog).getByLabelText('Installments (optional)')
+    expect(count).toHaveAccessibleDescription(/^1 × R\$\s?333\.34 \+ 2 × R\$\s?333\.33$/)
+    await user.clear(count)
+    await user.type(count, '4')
+    expect(count).toHaveAccessibleDescription(/^4 × R\$\s?250\.00$/)
+    await user.clear(within(dialog).getByLabelText(/Total amount/))
+    expect(count).toHaveAccessibleDescription('Leave empty or 1 for a single payment.')
   })
 })

@@ -254,7 +254,8 @@ export function TransactionForm({
         <div className="form-grid">
           <Field label={t.common.name} error={errors.name} className="span-all">
             {(p) => (
-              <>
+              // Positions the suggestions over the form, so they never push it down.
+              <div className="combo">
                 <input
                   {...p}
                   className="input"
@@ -319,7 +320,7 @@ export function TransactionForm({
                       ))}
                   </ul>
                 )}
-              </>
+              </div>
             )}
           </Field>
           {!initial && (
@@ -353,14 +354,12 @@ export function TransactionForm({
               label={t.txForm.installments}
               error={errors.installments}
               hint={
-                count !== null && count > 1
-                  ? (split
-                      ? `${t.txForm.installmentsSplit(
-                          split.length,
-                          formatMoney(split[0] as number, currency),
-                          formatMoney(split[split.length - 1] as number, currency),
-                        )}. `
-                      : '') + t.txForm.installmentsDates
+                split
+                  ? t.txForm.installmentsSplit(
+                      split.length,
+                      formatMoney(split[0] as number, currency),
+                      formatMoney(split[split.length - 1] as number, currency),
+                    )
                   : t.txForm.installmentsHint
               }
             >
@@ -406,7 +405,8 @@ export function TransactionForm({
               </select>
             )}
           </Field>
-          {categoryId === NEW_CATEGORY && (
+          {/* Its place is kept while hidden, so choosing "New category" moves nothing. */}
+          <div className={categoryId === NEW_CATEGORY ? undefined : 'keep-space'}>
             <Field label={t.txForm.newCategoryName} error={errors.newCategory}>
               {(p) => (
                 <input
@@ -414,11 +414,14 @@ export function TransactionForm({
                   className="input"
                   value={newCategoryName}
                   maxLength={60}
+                  disabled={categoryId !== NEW_CATEGORY}
                   onChange={(e) => setNewCategoryName(e.target.value)}
                 />
               )}
             </Field>
-          )}
+          </div>
+          {/* Beside the new category slot, so that row is never empty. */}
+          {!initial && <p className="small muted">{t.txForm.installmentsDates}</p>}
           <Field label={t.txForm.descriptionOptional} className="span-all">
             {(p) => (
               <textarea
@@ -475,7 +478,7 @@ function SaveForLater({
         />
         {t.txForm.saveForLater}
       </label>
-      <span id={hintId} className="field-hint">
+      <span id={hintId} className="field-msg field-hint field-msg-2">
         {hint}
       </span>
     </div>

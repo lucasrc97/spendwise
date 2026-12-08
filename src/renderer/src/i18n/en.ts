@@ -95,6 +95,8 @@ export const en = {
     byCategoryOf: (flow: FlowType, period: string) => `${flowName(flow)} by category, ${period}`,
     noneInPeriod: (flow: FlowType) => `No ${flowName(flow).toLowerCase()} in this period yet.`,
     movements: 'Movements',
+    chartTab: 'Chart',
+    periodDetails: 'Period details',
     addMovement: 'Add movement',
     added: (name: string) => `Added "${name}".`,
     addedInstallments: (name: string, n: number) => `Added "${name}" in ${n} installments.`,
@@ -157,11 +159,11 @@ export const en = {
     installments: 'Installments',
     installmentsHint: 'Use 1 for a single payment.',
     installmentsError: (max: number) => `Enter a whole number from 1 to ${max}.`,
-    installmentsTooSmall: (n: number) => `The amount is too small to split into ${n} installments.`,
+    installmentsTooSmall: (n: number) => `The amount is too small for ${n} installments.`,
     installmentsSplit: (count: number, first: string, rest: string) =>
       first === rest ? `${count} × ${rest}` : `1 × ${first} + ${count - 1} × ${rest}`,
     installmentsDates:
-      'One movement per month, starting on the chosen date. Each one can be edited later, for example to pay early.',
+      'With 2 or more installments, one movement is added per month from the chosen date. Each one can be edited later, for example to pay early.',
     inInstallments: (n: number) => `in ${n} installments`,
   },
 

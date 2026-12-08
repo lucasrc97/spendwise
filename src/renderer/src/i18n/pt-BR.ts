@@ -94,6 +94,8 @@ export const ptBR: Messages = {
     byCategoryOf: (flow: FlowType, period: string) => `${flowName(flow)} por categoria, ${period}`,
     noneInPeriod: (flow: FlowType) => `${flowNone(flow)} neste período ainda.`,
     movements: 'Movimentações',
+    chartTab: 'Gráfico',
+    periodDetails: 'Detalhes do período',
     addMovement: 'Adicionar movimentação',
     added: (name: string) => `"${name}" adicionada.`,
     addedInstallments: (name: string, n: number) => `"${name}" adicionada em ${n} parcelas.`,
@@ -156,11 +158,11 @@ export const ptBR: Messages = {
     installments: 'Parcelas',
     installmentsHint: 'Use 1 para pagamento à vista.',
     installmentsError: (max: number) => `Digite um número inteiro de 1 a ${max}.`,
-    installmentsTooSmall: (n: number) => `O valor é pequeno demais para dividir em ${n} parcelas.`,
+    installmentsTooSmall: (n: number) => `Valor pequeno demais para ${n} parcelas.`,
     installmentsSplit: (count: number, first: string, rest: string) =>
       first === rest ? `${count} × ${rest}` : `1 × ${first} + ${count - 1} × ${rest}`,
     installmentsDates:
-      'Uma movimentação por mês, a partir da data escolhida. Cada uma pode ser editada depois, por exemplo para antecipar.',
+      'Com 2 ou mais parcelas, é criada uma movimentação por mês a partir da data escolhida. Cada uma pode ser editada depois, por exemplo para antecipar.',
     inInstallments: (n: number) => `em ${n}x`,
   },
 

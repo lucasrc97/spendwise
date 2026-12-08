@@ -20,6 +20,7 @@ import { ConfirmDialog } from './Dialog'
 import { Field } from './Field'
 import { PeriodForm } from './PeriodForm'
 import { Segmented } from './Segmented'
+import { Tabs } from './Tabs'
 import { TransactionForm } from './TransactionForm'
 import { TransactionTable } from './TransactionTable'
 import { WalletForm } from './WalletForm'
@@ -43,6 +44,7 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
   const { currency } = data.settings
   const today = todayIso()
   const [view, setView] = useState<'period' | 'compare'>('period')
+  const [tab, setTab] = useState<'movements' | 'chart'>('movements')
   const [flow, setFlow] = useState<FlowType>('out')
   const [chosenId, setChosenId] = useState<string>()
   const [modal, setModal] = useState<Modal | null>(null)
@@ -83,6 +85,19 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
     dispatch({ type: editing ? 'tx/update' : 'tx/add', tx })
     setNotice(editing ? t.wallet.updated(tx.name) : t.wallet.added(tx.name))
   }
+
+  const flowPicker = (
+    <Segmented
+      legend={t.wallet.chartShows}
+      hideLegend
+      value={flow}
+      options={[
+        { value: 'out', label: t.common.expenses },
+        { value: 'in', label: t.common.income },
+      ]}
+      onChange={setFlow}
+    />
+  )
 
   return (
     <div className="content-inner">
@@ -127,16 +142,7 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
               ]}
               onChange={setView}
             />
-            <Segmented
-              legend={t.wallet.chartShows}
-              hideLegend
-              value={flow}
-              options={[
-                { value: 'out', label: t.common.expenses },
-                { value: 'in', label: t.common.income },
-              ]}
-              onChange={setFlow}
-            />
+            {view === 'compare' && flowPicker}
           </div>
 
           {view === 'compare' ? (
@@ -152,7 +158,7 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
               <>
                 <section className="card" aria-label={t.wallet.period}>
                   <div className="card-header">
-                    <Field label={t.wallet.period}>
+                    <Field label={t.wallet.period} noMessage>
                       {(p) => (
                         <select
                           {...p}
@@ -227,52 +233,67 @@ export function WalletView({ wallet }: { wallet: Wallet }) {
                   </div>
                 </section>
 
-                <section className="card" aria-labelledby="chart-title">
-                  <h2 id="chart-title">{t.wallet.byCategory(flow)}</h2>
-                  {catTotals.length === 0 ? (
-                    <p className="empty-state">{t.wallet.noneInPeriod(flow)}</p>
+                <Tabs
+                  label={t.wallet.periodDetails}
+                  tabs={[
+                    { value: 'movements', label: t.wallet.movements },
+                    { value: 'chart', label: t.wallet.chartTab },
+                  ]}
+                  value={tab}
+                  onChange={setTab}
+                >
+                  {tab === 'chart' ? (
+                    <section className="stack" aria-labelledby="chart-title">
+                      <div className="card-header">
+                        <h2 id="chart-title">{t.wallet.byCategory(flow)}</h2>
+                        {flowPicker}
+                      </div>
+                      {catTotals.length === 0 ? (
+                        <p className="empty-state">{t.wallet.noneInPeriod(flow)}</p>
+                      ) : (
+                        <div className="chart-row">
+                          <CategoryPie
+                            totals={catTotals}
+                            categories={data.categories}
+                            currency={currency}
+                            label={t.wallet.byCategoryOf(flow, periodName(period))}
+                          />
+                          <div className="chart-side">
+                            <CategoryTable
+                              totals={catTotals}
+                              categories={data.categories}
+                              currency={currency}
+                              caption={t.wallet.byCategoryOf(flow, periodName(period))}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </section>
                   ) : (
-                    <div className="chart-row">
-                      <CategoryPie
-                        totals={catTotals}
+                    <section className="stack" aria-labelledby="movements-title">
+                      <div className="card-header">
+                        <h2 id="movements-title">{t.wallet.movements}</h2>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          onClick={() => setModal({ kind: 'newTx' })}
+                        >
+                          {t.wallet.addMovement}
+                        </button>
+                      </div>
+                      <p role="status" className="small muted status-line">
+                        {notice}
+                      </p>
+                      <TransactionTable
+                        txs={periodTxs}
                         categories={data.categories}
                         currency={currency}
-                        label={t.wallet.byCategoryOf(flow, periodName(period))}
+                        onEdit={(tx) => setModal({ kind: 'editTx', tx })}
+                        onDelete={(tx) => setModal({ kind: 'deleteTx', tx })}
                       />
-                      <div className="chart-side">
-                        <CategoryTable
-                          totals={catTotals}
-                          categories={data.categories}
-                          currency={currency}
-                          caption={t.wallet.byCategoryOf(flow, periodName(period))}
-                        />
-                      </div>
-                    </div>
+                    </section>
                   )}
-                </section>
-
-                <section className="card" aria-labelledby="movements-title">
-                  <div className="card-header">
-                    <h2 id="movements-title">{t.wallet.movements}</h2>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => setModal({ kind: 'newTx' })}
-                    >
-                      {t.wallet.addMovement}
-                    </button>
-                  </div>
-                  <p role="status" className="small muted">
-                    {notice}
-                  </p>
-                  <TransactionTable
-                    txs={periodTxs}
-                    categories={data.categories}
-                    currency={currency}
-                    onEdit={(tx) => setModal({ kind: 'editTx', tx })}
-                    onDelete={(tx) => setModal({ kind: 'deleteTx', tx })}
-                  />
-                </section>
+                </Tabs>
               </>
             )
           )}

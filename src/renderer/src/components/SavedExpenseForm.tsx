@@ -8,7 +8,7 @@ import {
   formatMoney,
   parseAmount,
 } from '../lib/money'
-import { parseInstallments } from '../lib/installments'
+import { parseInstallments, splitAmount } from '../lib/installments'
 import { useFocusFirstInvalid } from '../lib/useFocusFirstInvalid'
 import { Dialog } from './Dialog'
 import { Field } from './Field'
@@ -56,6 +56,9 @@ export function SavedExpenseForm({
   const formRef = useRef<HTMLFormElement>(null)
   useFocusFirstInvalid(formRef, errors)
   const preview = amount.trim() ? parseAmount(amount, digits) : null
+  const count = installments.trim() ? parseInstallments(installments, MAX_INSTALLMENTS) : 1
+  // Shows how the saved amount will be split, as the movement form does.
+  const split = preview !== null && count !== null && count > 1 ? splitAmount(preview, count) : null
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -70,7 +73,6 @@ export function SavedExpenseForm({
           ? t.txForm.wholeAmount(centsToInput(1200, 0))
           : t.txForm.amountError(centsToInput(1250, digits))
     }
-    const count = installments.trim() ? parseInstallments(installments, MAX_INSTALLMENTS) : 1
     if (count === null) next.installments = t.txForm.installmentsError(MAX_INSTALLMENTS)
     else if (typeof cents === 'number' && count > cents)
       next.installments = t.txForm.installmentsTooSmall(count)
@@ -132,7 +134,15 @@ export function SavedExpenseForm({
           <Field
             label={t.settings.installmentsOptional}
             error={errors.installments}
-            hint={t.settings.installmentsSavedHint}
+            hint={
+              split
+                ? t.txForm.installmentsSplit(
+                    split.length,
+                    formatMoney(split[0] as number, currency),
+                    formatMoney(split[split.length - 1] as number, currency),
+                  )
+                : t.settings.installmentsSavedHint
+            }
           >
             {(p) => (
               <input
