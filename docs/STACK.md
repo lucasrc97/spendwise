@@ -7,8 +7,8 @@ movements (income/expense) by category and pie charts per period and across peri
 
 ## Kickoff Decisions
 
-- Preset: desktop app (Electron). UI languages: English (default, also on first run) and Brazilian Portuguese (added in 0.2.0), chosen in a select in Settings; no "System" option. Code, comments, docs: English.
-- UI: light + dark following the system, manual override in Settings; WCAG 2.2 AA; design system in `DESIGN.md`.
+- Preset: desktop app (Electron). Project size: small (`docs/STACK.md` and `docs/DESIGN.md`). UI languages: English (default, also on first run) and Brazilian Portuguese (added in 0.2.0), chosen in a select in Settings; no "System" option. Code, comments, docs: English.
+- UI: light + dark following the system, manual override in Settings; WCAG 2.2 AA; design system in `docs/DESIGN.md`.
 - Data: local JSON file in the Electron `userData` folder; export/import JSON backup. No server, no login.
 - Currency: one app-wide ISO 4217 code chosen in Settings (default BRL); display only, no conversion.
 - Tests: critical parts (calculations, parsing, validation, storage) plus flow and axe accessibility tests on the main screens; lint, format and type checks.
@@ -20,21 +20,18 @@ movements (income/expense) by category and pie charts per period and across peri
 
 ## Stack
 
-- Electron 45, electron-vite 6 (Vite 8), electron-builder 26.
-- React 19 + TypeScript 5 (strict), Recharts 3 for charts. Plain CSS with tokens (`src/renderer/src/styles/tokens.css`).
-- Vitest 5 + Testing Library + jsdom + axe-core. ESLint 9 (typescript-eslint, react-hooks, jsx-a11y), Stylelint (strict tokens), Prettier.
+- Electron with electron-vite and electron-builder: a Windows desktop app with local files and no server.
+- React + TypeScript (strict), Recharts for charts. Plain CSS with tokens (`src/renderer/src/styles/tokens.css`) instead of a component library, so `docs/DESIGN.md` stays the only design source.
+- Vitest + Testing Library + jsdom + axe-core for logic, flow and accessibility tests. ESLint (typescript-eslint, react-hooks, jsx-a11y), Stylelint (strict tokens), Prettier.
+
+## Sources
+
+- Versions, dependencies and scripts: `package.json`. Packaging: `electron-builder.yml`.
 
 ## Commands
 
-| Task          | Command                                          |
-| ------------- | ------------------------------------------------ |
-| Install       | `npm install`                                    |
-| Dev           | `npm run dev`                                    |
-| Test          | `npm test`                                       |
-| Lint          | `npm run lint`                                   |
-| Format        | `npm run format` (check: `npm run format:check`) |
-| Type check    | `npm run typecheck`                              |
-| Build Windows | `npm run dist:win` (output in `release/`)        |
+- Scripts in `package.json`: `dev`, `test`, `lint`, `format:check`, `typecheck`.
+- Windows build: `npm run dist:win` (NSIS installer and portable .exe, output in `release/`) needs Windows or Wine; from Linux without Wine use `npm run dist:win:zip`.
 
 ## Conventions
 
@@ -56,4 +53,4 @@ movements (income/expense) by category and pie charts per period and across peri
 
 ## References
 
-Design system: `DESIGN.md`.
+Design system: `docs/DESIGN.md`.
