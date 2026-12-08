@@ -88,8 +88,9 @@ recessive, and color is reserved for income/expense and chart categories.
 - `income` and `expense` color figures only alongside a sign (`+`/`−`) or a word, never alone.
 - Chart categories use the validated 8-slot categorical palette in
   `src/renderer/src/lib/palette.ts` (light and dark steps). Categories store the slot
-  number, never a hex. Light slots 2–5 are below 3:1 on white, so every chart has a
-  named legend and a table.
+  number; a user-picked color is stored apart (`customColor`) and is the same in both themes.
+  Light slots 2–5 are below 3:1 on white, and a custom color can be anything, so every chart
+  has a named legend and a table.
 
 ## Typography
 
@@ -108,11 +109,15 @@ stacks above the content. Content max width 1100px.
 - Dialogs sit `spacing.xl` from the top, not centered, and scroll inside past the window height.
 - Optional fields that appear on a choice (new category) keep their place while hidden.
 - Pop-up lists (saved-movement suggestions) float over the form.
+- Help text (category descriptions) opens in a floating bubble from a "?" button. Where a
+  category may have no description, the "?" keeps an empty slot so the controls never move.
+- Controls that appear on a choice (custom color picker and hex field) keep their place while hidden.
 - Alternative views of the same data (movements and chart) are tabs, not stacked sections.
 
 ## Elevation & Depth
 
-Flat: cards are `surface` on `background` with a 1px `border`. No shadows except dialogs.
+Flat: cards are `surface` on `background` with a 1px `border`. No shadows except dialogs and
+help bubbles, which float over content and need to stand apart from it.
 
 ## Shapes
 
@@ -130,7 +135,8 @@ English and Brazilian Portuguese, sentence case. Terms: **Wallet** / **Carteira*
 **Category** / **Categoria**, **Installments** / **Parcelas** (shown as "Laptop (1/3)" and
 "12×"), **Repeat every month** / **Repetir todo mês**, **Pending** / **Pendências**, **Due** /
 **Marcada para**, **Overdue** / **Atrasada**, **Stop charge** / **Parar cobrança** (not "Cancel",
-so it is not confused with the dialog's Cancel button), **Pay off** / **Quitar**. Buttons start with a verb ("Add movement" / "Adicionar
+so it is not confused with the dialog's Cancel button), **Pay off** / **Quitar**, **Description** / **Descrição** (of a category), **Custom…** /
+**Personalizada…** (color), **Move and delete** / **Mover e excluir**. Buttons start with a verb ("Add movement" / "Adicionar
 movimentação", "Save" / "Salvar", "Delete wallet" / "Excluir carteira"). Language names
 are shown in their own language ("English", "Português (Brasil)"). One exception to the
 verb rule, by the owner's request: the "Restart required" dialog confirms with **OK**.
@@ -208,7 +214,30 @@ components:
   combobox-option-active:
     backgroundColor: hover overlay
     rounded: '{rounded.sm}'
+  info-tip-button:
+    size: 24px
+    rounded: 50%
+    textColor: '{colors.light.on-surface-muted}'
+    border: 1px border-input
+  info-tip-bubble:
+    backgroundColor: '{colors.light.surface}'
+    typography: '{typography.body-sm}'
+    rounded: '{rounded.md}'
+    padding: 8px 16px
+    maxWidth: 280px
+    shadow: dialog shadow
+  color-input:
+    size: 36px
+    rounded: '{rounded.md}'
+    border: 1px border-input
 ```
+
+**Help bubble ("?").** A round 24px button (the WCAG 2.2 AA target size) with a "?" hidden
+from screen readers; its accessible name says what it explains ("Description of Food") and the
+text is its description, so screen readers read it on focus. Hover, focus or click opens the
+bubble, fixed to the window under the button (above it near the bottom edge, kept inside the
+window); it stays while the pointer is over it, and Escape closes only the bubble (WCAG 1.4.13).
+Scrolling closes it.
 
 **Combobox (saved movements).** The suggestion list sits inline under the name field (never
 floating, so dialogs do not clip it), with a 1px `border` and no shadow. Each option shows the
